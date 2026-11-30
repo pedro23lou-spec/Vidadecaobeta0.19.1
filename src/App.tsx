@@ -239,7 +239,9 @@ import {
   createInitialCareerProgress,
   evaluateCareerDailyCycle,
   evaluateCareerTrack,
+  getCareerAttendanceStreak,
   getCareerLocalDayKey,
+  getCareerStreakMultiplier,
   getInstrumentMasteryLevel,
   getTrackPayMultiplier,
   INSTRUMENT_FAMILY_LABELS,
@@ -12663,6 +12665,7 @@ export default function App() {
     const pet = petRef.current;
     if (pet.state === 'WORKING') return false;
     let careerLevelOverride: 1 | 2 | 3 | 4 | 5 | undefined;
+    let careerStreakDays = 0;
     if (gig.careerTrack) {
       const contract = careerProgressRef.current.activeEmployment;
       if (!contract || contract.trackId !== gig.careerTrack) {
@@ -12674,6 +12677,7 @@ export default function App() {
         return false;
       }
       careerLevelOverride = careerProgressRef.current.tracks[gig.careerTrack].level;
+      careerStreakDays = getCareerAttendanceStreak(contract, Date.now());
     }
     actionQueueRef.current = [];
     setActionQueue([]);
@@ -12687,6 +12691,7 @@ export default function App() {
       coins: coinsRef.current,
       hasFoodInFridge,
       careerLevelOverride,
+      careerStreakDays,
     });
     setWorkGateOpen(false);
     if (!outcome.accepted) {
@@ -13006,7 +13011,15 @@ export default function App() {
       return;
     }
 
-    const capRes = recordQuickGigHourlyCoins(boostedCoinsEarned, Date.now());
+    const activeContract = careerProgressRef.current.activeEmployment;
+    const streakMult = activeContract
+      ? getCareerStreakMultiplier(getCareerAttendanceStreak(activeContract, Date.now()))
+      : 1;
+    const streakBoostedCoins =
+      boostedCoinsEarned > 0 ? Math.round(boostedCoinsEarned * streakMult) : 0;
+    const streakBoostedXp = xpEarned > 0 ? Math.round(xpEarned * streakMult) : 0;
+
+    const capRes = recordQuickGigHourlyCoins(streakBoostedCoins, Date.now());
     setQuickGigHourlyCap({
       coinsEarned: capRes.coinsEarned,
       capCoins: capRes.capCoins,
@@ -13025,7 +13038,7 @@ export default function App() {
     } else {
       soundFx.playPlace();
     }
-    const promo = awardWorkXpAndCheckPromotion(xpEarned, true);
+    const promo = awardWorkXpAndCheckPromotion(streakBoostedXp, true);
     applyTraitGain(pet, 'trabalhador', 2);
     incrementPersonalityCounter(pet, 'workAndChores', 1);
     pet.secondsWithoutAttention = 0;
@@ -13034,7 +13047,7 @@ export default function App() {
     const coinLabel = capRes.capped
       ? `+${awardedCoins}🪙 (teto ${capRes.capCoins}/h)`
       : `+${awardedCoins}🪙`;
-    const careerXpLabel = xpEarned > 0 ? ` · +${xpEarned} XP Prof.` : '';
+    const careerXpLabel = streakBoostedXp > 0 ? ` · +${streakBoostedXp} XP Prof.` : '';
 
     if (gigId === 'neighborhood_clean') {
       pet.hygiene = Math.max(0, (pet.hygiene ?? 100) - 10);
@@ -13052,13 +13065,13 @@ export default function App() {
       );
       pushPetMemory(
         pet,
-        `Limpei a vizinhança (${scoreCount} sujeiras) e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+        `Limpei a vizinhança (${scoreCount} sujeiras) e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
       );
       if (!promo.promoted) {
         pet.bubbleText =
           awardedCoins > 0
-            ? `Calçada brilhando! Limpei ${scoreCount} itens e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
-            : `Calçada brilhando! Limpei ${scoreCount} itens e ganhei +${xpEarned} XP (teto 180🪙/h atingido).`;
+            ? `Calçada brilhando! Limpei ${scoreCount} itens e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
+            : `Calçada brilhando! Limpei ${scoreCount} itens e ganhei +${streakBoostedXp} XP (teto 180🪙/h atingido).`;
         pet.bubbleKind = 'speech';
         pet.bubbleTimer = 5.4;
         lastSpokenBubbleRef.current = pet.bubbleText;
@@ -13085,7 +13098,7 @@ export default function App() {
       });
       pushPetMemory(
         pet,
-        `Completei ${scoreCount} tarefas de Freelance Digital e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+        `Completei ${scoreCount} tarefas de Freelance Digital e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
       );
       recordPetMemoryFact({
         category: 'extra_shift',
@@ -13095,8 +13108,8 @@ export default function App() {
       if (!promo.promoted) {
         pet.bubbleText =
           awardedCoins > 0
-            ? `Código entregue! Fiz ${scoreCount} correções e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
-            : `Código entregue! Fiz ${scoreCount} correções e ganhei +${xpEarned} XP (teto 180🪙/h atingido).`;
+            ? `Código entregue! Fiz ${scoreCount} correções e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
+            : `Código entregue! Fiz ${scoreCount} correções e ganhei +${streakBoostedXp} XP (teto 180🪙/h atingido).`;
         pet.bubbleKind = 'speech';
         pet.bubbleTimer = 5.4;
         lastSpokenBubbleRef.current = pet.bubbleText;
@@ -13112,13 +13125,13 @@ export default function App() {
       );
       pushPetMemory(
         pet,
-        `Fiz o Bico Separador Express (${scoreCount} encomendas) e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+        `Fiz o Bico Separador Express (${scoreCount} encomendas) e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
       );
       if (!promo.promoted) {
         pet.bubbleText =
           awardedCoins > 0
-            ? `Bico concluído! Organizei ${scoreCount} encomendas e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
-            : `Bico concluído! Organizei ${scoreCount} encomendas e ganhei +${xpEarned} XP (teto 180🪙/h atingido).`;
+            ? `Bico concluído! Organizei ${scoreCount} encomendas e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
+            : `Bico concluído! Organizei ${scoreCount} encomendas e ganhei +${streakBoostedXp} XP (teto 180🪙/h atingido).`;
         pet.bubbleKind = 'speech';
         pet.bubbleTimer = 5.4;
         lastSpokenBubbleRef.current = pet.bubbleText;
@@ -13147,6 +13160,7 @@ export default function App() {
     if (pet.state !== 'WORKING') return;
 
     const nowMs = Date.now();
+    const shiftStartMs = pet.workStartTime ?? nowMs;
     const payout = computeEarlyAbandonPayout({
       nowMs,
       workStartTime: pet.workStartTime,
@@ -13180,7 +13194,6 @@ export default function App() {
     petCityLocationRef.current = 'home';
     setCityMapPetPos({ x: CITY_HOUSES[0].doorX, y: CITY_HOUSES[0].doorY });
 
-    const shiftStartMs = pet.workStartTime ?? nowMs;
     const abandonedTrackId = activeCareerTrackRef.current;
 
     if (payout.coins > 0 || payout.xp > 0) {
@@ -19947,6 +19960,7 @@ export default function App() {
         shortTermMemories={hudStats.shortTermMemories}
         petMemoryEngine={petMemoryEngine}
         careerProgress={careerProgress}
+        isWorking={hudStats.state === 'WORKING'}
         onOpenAchievements={() => {
           const now = Date.now();
           if (now < modalActionCooldownUntilRef.current) return;

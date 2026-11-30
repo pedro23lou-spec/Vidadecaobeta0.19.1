@@ -523,11 +523,14 @@ const CAREER_TRACK_IDS: readonly CareerHubId[] = [
 
 const CAREER_TRACK_PAY_MULTIPLIERS: readonly [number, number, number, number, number] = [
   1.0,
-  1.2,
-  1.45,
-  1.75,
-  2.0,
+  1.25,
+  1.55,
+  1.9,
+  2.3,
 ];
+
+export const MAX_CAREER_STREAK_BONUS_PCT = 35;
+export const CAREER_STREAK_BONUS_PER_DAY_PCT = 5;
 
 function isValidDayKey(val: unknown): val is string {
   return typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val);
@@ -591,8 +594,70 @@ export function getTrackPayMultiplier(level: 1 | 2 | 3 | 4 | 5): number {
   return CAREER_TRACK_PAY_MULTIPLIERS[level - 1] ?? 1.0;
 }
 
-export function getScaledCareerShiftReward(baseCoins: number, level: 1 | 2 | 3 | 4 | 5): number {
-  return Math.round(baseCoins * getTrackPayMultiplier(level));
+export function getCareerAttendanceStreak(
+  contract: ActiveCareerContract | null | undefined,
+  nowMs: number = Date.now()
+): number {
+  if (!contract) return 0;
+  const todayKey = getCareerLocalDayKey(nowMs);
+  const attendedSet = new Set(contract.attendedDayKeys);
+  const absenceSet = new Set(contract.absenceDayKeys);
+
+  let cursor = attendedSet.has(todayKey)
+    ? todayKey
+    : addDaysToCareerDayKey(todayKey, -1);
+
+  if (diffCareerDayKeys(contract.hiredDayKey, cursor) < 0) {
+    return 0;
+  }
+  if (!attendedSet.has(cursor) || absenceSet.has(cursor)) {
+    return 0;
+  }
+
+  let streak = 0;
+  while (
+    diffCareerDayKeys(contract.hiredDayKey, cursor) >= 0 &&
+    attendedSet.has(cursor) &&
+    !absenceSet.has(cursor) &&
+    streak < 365
+  ) {
+    streak += 1;
+    cursor = addDaysToCareerDayKey(cursor, -1);
+  }
+  return streak;
+}
+
+export function getCareerStreakBonusPct(streakDays: number): number {
+  const safe = Math.max(0, Math.floor(Number.isFinite(streakDays) ? streakDays : 0));
+  return Math.min(MAX_CAREER_STREAK_BONUS_PCT, safe * CAREER_STREAK_BONUS_PER_DAY_PCT);
+}
+
+export function getCareerStreakMultiplier(streakDays: number): number {
+  return 1 + getCareerStreakBonusPct(streakDays) / 100;
+}
+
+export function getShiftDurationXpBonusPct(shiftHours: number): number {
+  if (shiftHours >= 6) return 45;
+  if (shiftHours >= 4) return 25;
+  if (shiftHours >= 2) return 10;
+  return 0;
+}
+
+export function getScaledCareerShiftReward(
+  baseCoins: number,
+  level: 1 | 2 | 3 | 4 | 5,
+  streakDays: number = 0
+): number {
+  return Math.round(baseCoins * getTrackPayMultiplier(level) * getCareerStreakMultiplier(streakDays));
+}
+
+export function getScaledCareerShiftXp(
+  baseXp: number,
+  shiftHours: number,
+  streakDays: number = 0
+): number {
+  const shiftBonusMult = 1 + getShiftDurationXpBonusPct(shiftHours) / 100;
+  return Math.round(baseXp * shiftBonusMult * getCareerStreakMultiplier(streakDays));
 }
 
 export function recalculateLevelFromTrackXp(
@@ -1199,7 +1264,7 @@ export function recordCareerAttendance(
     new Set([...contract.attendedDayKeys, ...validIncoming])
   )
     .sort()
-    .slice(-21);
+    .slice(-90);
 
   return {
     ...state,

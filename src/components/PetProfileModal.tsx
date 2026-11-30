@@ -22,9 +22,10 @@ import { MEMORY_FACT_CATEGORY_META } from '../services/petMemoryEngine';
 import {
   CAREER_TRACK_DEFINITIONS,
   getInstrumentMasteryProgress,
-  getRollingSevenDayActiveAbsences,
+  getTrackXpProgressSummary,
   INSTRUMENT_FAMILY_LABELS,
 } from '../services/careers';
+import { CareerAttendanceMiniCalendar } from './CareerAttendanceMiniCalendar';
 import {
   getAcquiredPersonalityTraits,
   getCreatorTraitLabels,
@@ -81,6 +82,7 @@ interface PetProfileModalProps {
   shortTermMemories?: ShortTermMemoryItem[];
   petMemoryEngine?: PetMemoryEngineState;
   careerProgress?: CareerProgressState;
+  isWorking?: boolean;
 }
 
 const TRAIT_META: Array<{ key: TraitKey; label: string }> = [
@@ -141,6 +143,7 @@ export const PetProfileModal: React.FC<PetProfileModalProps> = ({
   shortTermMemories = [],
   petMemoryEngine,
   careerProgress,
+  isWorking = false,
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(petName);
@@ -148,6 +151,8 @@ export const PetProfileModal: React.FC<PetProfileModalProps> = ({
   const [draftAgeInput, setDraftAgeInput] = useState(() =>
     String(typeof age === 'number' && Number.isFinite(age) ? Math.max(1, Math.round(age)) : 2)
   );
+  const [activeTab, setActiveTab] = useState<'all' | 'career'>('all');
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const { guard } = useMenuOpenGuard(isOpen);
 
   useEffect(() => {
@@ -160,6 +165,14 @@ export const PetProfileModal: React.FC<PetProfileModalProps> = ({
     setDraftAgeInput(String(safeAge));
     setEditingAge(false);
   }, [age, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setActiveTab('all');
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 10000);
+    return () => window.clearInterval(id);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -421,8 +434,37 @@ export const PetProfileModal: React.FC<PetProfileModalProps> = ({
           </div>
         )}
 
+        {/* Profile Section Tabs */}
+        <div className="px-4 sm:px-5 py-2 border-b border-[#E5DDD0] bg-[#FAF7F2] flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={guard(() => setActiveTab('all'))}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'all'
+                ? 'bg-[#2B2520] text-[#FAF7F2]'
+                : 'bg-[#EFE8DC] text-[#5C5044] hover:bg-[#E5DDD0]'
+            }`}
+          >
+            🐾 Visão Geral
+          </button>
+          <button
+            type="button"
+            onClick={guard(() => setActiveTab('career'))}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+              activeTab === 'career'
+                ? 'bg-amber-700 text-white'
+                : 'bg-[#EFE8DC] text-[#5C5044] hover:bg-[#E5DDD0]'
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5" />
+            <span>Carreira</span>
+          </button>
+        </div>
+
         {/* Scrollable Profile Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+          {activeTab === 'all' && (
+            <>
           {/* Affinity & Evolution */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs font-semibold gap-3">
@@ -622,17 +664,121 @@ export const PetProfileModal: React.FC<PetProfileModalProps> = ({
             </div>
           </div>
 
-          {/* Career & Happiness Rewards */}
+          </>
+          )}
+
+          {/* Career Progress, 7-Day Mini-Calendar, Streak & Musical Instrument Mastery */}
+          {careerProgress && (
+            <div
+              className={`${
+                activeTab === 'all' ? 'pt-3 border-t border-[#E5DDD0]' : ''
+              } space-y-3`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="text-xs font-bold text-[#2B2520] flex items-center gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Carreira, Frequência &amp; Domínio Musical</span>
+                </h3>
+                <span className="text-[11px] text-[#6C6054] tabular-nums">
+                  {workCount} turno(s) · 🔬 {careerProgress.scienceResearchCount} pesq. · 💻{' '}
+                  {careerProgress.techProjectCount} tech
+                </span>
+              </div>
+
+              {careerProgress.activeEmployment ? (
+                <CareerAttendanceMiniCalendar
+                  contract={careerProgress.activeEmployment}
+                  trackState={careerProgress.tracks[careerProgress.activeEmployment.trackId]}
+                  isCurrentlyWorkingOnTrack={isWorking}
+                  nowMs={nowMs}
+                  showCareerHeader
+                />
+              ) : (
+                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DDD0] px-3 py-2.5 text-[11px] text-[#6C6054]">
+                  📋 Sem emprego fixo ativo no momento. Visite um estabelecimento com vaga aberta na cidade para assinar contrato e acompanhar o calendário de 7 dias e a ofensiva!
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {Object.values(CAREER_TRACK_DEFINITIONS).map((def) => {
+                  const st = careerProgress.tracks[def.id];
+                  const prog = getTrackXpProgressSummary(def.id, st);
+                  const isActive = careerProgress.activeEmployment?.trackId === def.id;
+                  return (
+                    <div
+                      key={def.id}
+                      className={`rounded-xl px-3 py-2 space-y-1 text-[11px] border ${
+                        isActive
+                          ? 'bg-sky-50/75 border-sky-300'
+                          : 'bg-white border-[#E5DDD0]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#2B2520] truncate">
+                          {def.emoji} {def.trackLabel}
+                        </span>
+                        <span className="font-bold text-amber-800 tabular-nums shrink-0">
+                          Nv.{prog.level} · {Math.round(prog.payMultiplier * 100)}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full bg-[#EFE8DC] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-amber-600 rounded-full"
+                          style={{ width: `${Math.max(4, prog.pct)}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-[#6C6054] tabular-nums">
+                        <span className="truncate">{def.levelTitles[prog.level - 1]}</span>
+                        <span className="shrink-0 ml-1">
+                          {prog.nextXp !== null ? `${prog.xp}/${prog.nextXp} XP` : `${prog.xp} XP`} ·{' '}
+                          {st.shiftsCompleted}t
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {(['guitar', 'keyboard', 'drums'] as InstrumentFamily[]).map((fam) => {
+                  const prog = getInstrumentMasteryProgress(careerProgress.instrumentMasteryXp[fam] ?? 0);
+                  const famMeta = INSTRUMENT_FAMILY_LABELS[fam];
+                  return (
+                    <div
+                      key={fam}
+                      className="bg-white border border-[#E5DDD0] rounded-xl px-2.5 py-2 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between font-bold text-[#2B2520]">
+                        <span>
+                          {famMeta.emoji} {famMeta.name.split(' ')[0]}
+                        </span>
+                        <span className="tabular-nums text-orange-700">Nv.{prog.level}</span>
+                      </div>
+                      <div className="h-1.5 bg-[#EFE8DC] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-orange-500 rounded-full"
+                          style={{ width: `${prog.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'all' && (
+            <>
+          {/* Boosts de Felicidade Duradoura */}
           <div className="pt-3 border-t border-[#E5DDD0] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-bold text-[#2B2520]">
                 <Briefcase className="w-3.5 h-3.5 text-amber-700" />
-                Carreira: Nível {career.level} · {career.title}
+                Carreira Geral: Nível {career.level} · {career.title}
               </span>
               <span className="tabular-nums text-[#6C6054]">
                 {careerXp}
-                {career.nextXp ? `/${career.nextXp} XP` : ' XP (Máx)'} · {workCount} turnos · 📚{' '}
-                {completedBooksCount}/10 livros
+                {career.nextXp ? `/${career.nextXp} XP` : ' XP (Máx)'} · 📚 {completedBooksCount}/10 livros
               </span>
             </div>
 
@@ -732,91 +878,6 @@ export const PetProfileModal: React.FC<PetProfileModalProps> = ({
               );
             })()}
           </div>
-
-          {/* Career Progress & Musical Instrument Mastery */}
-          {careerProgress && (
-            <div className="pt-3 border-t border-[#E5DDD0] space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold text-[#2B2520]">
-                  Carreiras da Cidade &amp; Domínio Musical
-                </h3>
-                <span className="text-[11px] text-[#6C6054] tabular-nums">
-                  🔬 {careerProgress.scienceResearchCount} pesq. · 💻 {careerProgress.techProjectCount} tech
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['guitar', 'keyboard', 'drums'] as InstrumentFamily[]).map((fam) => {
-                  const prog = getInstrumentMasteryProgress(careerProgress.instrumentMasteryXp[fam] ?? 0);
-                  const famMeta = INSTRUMENT_FAMILY_LABELS[fam];
-                  return (
-                    <div
-                      key={fam}
-                      className="bg-white border border-[#E5DDD0] rounded-xl px-2.5 py-2 text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between font-bold text-[#2B2520]">
-                        <span>
-                          {famMeta.emoji} {famMeta.name.split(' ')[0]}
-                        </span>
-                        <span className="tabular-nums text-orange-700">Nv.{prog.level}</span>
-                      </div>
-                      <div className="h-1.5 bg-[#EFE8DC] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-orange-500 rounded-full"
-                          style={{ width: `${prog.pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              {careerProgress.activeEmployment ? (() => {
-                const activeDef = CAREER_TRACK_DEFINITIONS[careerProgress.activeEmployment.trackId];
-                const activeTrack = careerProgress.tracks[careerProgress.activeEmployment.trackId];
-                const activeAbsences = getRollingSevenDayActiveAbsences(
-                  careerProgress.activeEmployment
-                ).length;
-                return (
-                  <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-bold text-sky-950 truncate">
-                      💼 Emprego Atual: {activeDef.emoji} {activeDef.venueTitle} (Nv.{activeTrack.level} ·{' '}
-                      {activeDef.levelTitles[activeTrack.level - 1]})
-                    </span>
-                    <span className="font-bold text-sky-900 tabular-nums shrink-0">
-                      Faltas 7d: {activeAbsences}/3
-                    </span>
-                  </div>
-                );
-              })() : (
-                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DDD0] px-3 py-1.5 text-[11px] text-[#6C6054]">
-                  📋 Sem emprego fixo ativo no momento (candidate-se em um local com vaga aberta).
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {Object.values(CAREER_TRACK_DEFINITIONS).map((def) => {
-                  const st = careerProgress.tracks[def.id];
-                  const isActive = careerProgress.activeEmployment?.trackId === def.id;
-                  return (
-                    <div
-                      key={def.id}
-                      className={`rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] border ${
-                        isActive
-                          ? 'bg-sky-50/70 border-sky-300'
-                          : 'bg-white border-[#E5DDD0]'
-                      }`}
-                    >
-                      <span className="font-semibold text-[#2B2520] truncate">
-                        {def.emoji} {def.trackLabel}
-                      </span>
-                      <span className="font-bold text-amber-800 tabular-nums shrink-0">
-                        Nv.{st?.level ?? 1} · {st?.xp ?? 0} XP · {st?.shiftsCompleted ?? 0}t
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           {/* Structured Persistent Memory (petMemory + Style Cache + Categorized Bank) */}
           {petMemoryEngine && (
@@ -935,6 +996,8 @@ export const PetProfileModal: React.FC<PetProfileModalProps> = ({
               )}
             </div>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>

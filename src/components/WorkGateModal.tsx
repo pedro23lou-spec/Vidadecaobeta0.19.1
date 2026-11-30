@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Briefcase,
-  CalendarDays,
   Clock,
   Coins,
   Lock,
@@ -28,13 +27,15 @@ import type {
 import {
   CAREER_TRACK_DEFINITIONS,
   evaluateCareerTrack,
+  getCareerAttendanceStreak,
+  getCareerStreakBonusPct,
   getEstablishmentForTrack,
   getScaledCareerShiftReward,
-  getSevenDayCalendarSummary,
+  getScaledCareerShiftXp,
+  getShiftDurationXpBonusPct,
   getTrackXpProgressSummary,
   isEstablishmentOpenForApplications,
   previewVoluntaryResignation,
-  type CareerDayCalendarStatus,
 } from '../services/careers';
 import {
   getResidentParkStatus,
@@ -50,6 +51,7 @@ import {
   type QuickGigHourlyCapState,
 } from '../services/quickGigCharges';
 import { WORK_CONTEXT_META, type CityWorkContext } from '../world/cityData';
+import { CareerAttendanceMiniCalendar } from './CareerAttendanceMiniCalendar';
 import { ResidentPortrait } from './ParkResidentModal';
 import { useMenuOpenGuard } from '../hooks/useMenuOpenGuard';
 
@@ -155,42 +157,6 @@ export function computeEarlyAbandonPayout(params: {
 }
 
 type WorkTab = 'all' | 'shifts' | 'quick';
-
-const CALENDAR_STATUS_META: Record<
-  CareerDayCalendarStatus,
-  { badge: string; label: string; className: string }
-> = {
-  hired: {
-    badge: '🎉',
-    label: 'Contratação',
-    className: 'bg-sky-100 border-sky-300 text-sky-950',
-  },
-  present: {
-    badge: '✅',
-    label: 'Presente',
-    className: 'bg-emerald-100 border-emerald-300 text-emerald-950',
-  },
-  absent: {
-    badge: '❌',
-    label: 'Falta',
-    className: 'bg-rose-100 border-rose-300 text-rose-950',
-  },
-  working_today: {
-    badge: '💼',
-    label: 'Em Turno',
-    className: 'bg-amber-100 border-amber-300 text-amber-950',
-  },
-  pending_today: {
-    badge: '⏳',
-    label: '00h–23h59',
-    className: 'bg-white border-dashed border-[#CBBBA4] text-[#5C5044]',
-  },
-  before_hire: {
-    badge: '·',
-    label: '—',
-    className: 'bg-[#F5EFE6]/60 border-[#E5DDD0] text-[#9B8E80]',
-  },
-};
 
 export const WorkGateModal: React.FC<WorkGateModalProps> = ({
   isOpen,
@@ -346,13 +312,8 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
       ? getTrackXpProgressSummary(selectedTrackId, careerProgress.tracks[selectedTrackId])
       : null;
 
-  const activeCalendarSummary = activeContract
-    ? getSevenDayCalendarSummary(
-        activeContract,
-        Boolean(isAlreadyWorking && activeWorkLabel),
-        nowMs
-      )
-    : null;
+  const activeStreakDays = activeContract ? getCareerAttendanceStreak(activeContract, nowMs) : 0;
+  const activeStreakBonusPct = getCareerStreakBonusPct(activeStreakDays);
 
   const shiftsForDisplay: WorkGig[] = selectedTrackDef
     ? selectedTrackDef.shifts
@@ -365,6 +326,9 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
     : activeContractTrack
       ? activeContractTrack.level
       : 1;
+
+  const shiftStreakDays: number =
+    activeContract && (!selectedTrackDef || isEmployedInSelectedTrack) ? activeStreakDays : 0;
 
   const orderedQuickGigs = contextMeta
     ? QUICK_GIG_ITEMS.filter((q) => q.id === contextMeta.recommendedQuickGigId)
@@ -387,62 +351,20 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
   const venueCoworkers = selectedVenueId ? getResidentsForVenue(residents, selectedVenueId) : [];
 
   const renderAttendanceCalendarAndResign = (contractTrackId: CareerHubId) => {
-    if (!activeContract || activeContract.trackId !== contractTrackId || !activeCalendarSummary) {
+    if (!activeContract || activeContract.trackId !== contractTrackId || !careerProgress) {
       return null;
     }
     return (
-      <div className="bg-[#FAF7F2] border border-[#E5DDD0] rounded-xl p-3 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#2B2520]">
-            <CalendarDays className="w-3.5 h-3.5 text-sky-700 shrink-0" />
-            <span>Frequência (Janela 00:00–23:59 · 7 dias)</span>
-          </div>
-          <span
-            className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold tabular-nums ${
-              activeCalendarSummary.activeAbsencesCount >= 2
-                ? 'bg-rose-100 text-rose-900 border border-rose-300'
-                : 'bg-white border border-[#DFD5C5] text-[#5C5044]'
-            }`}
-          >
-            Faltas (7 dias): {activeCalendarSummary.activeAbsencesCount}/3
-          </span>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1">
-          {activeCalendarSummary.days.map((d) => {
-            const meta = CALENDAR_STATUS_META[d.status];
-            return (
-              <div
-                key={d.dayKey}
-                title={`${d.shortLabel}: ${meta.label}`}
-                className={`rounded-lg border px-1 py-1.5 text-center flex flex-col items-center gap-0.5 ${
-                  meta.className
-                } ${d.isToday ? 'ring-1 ring-amber-500' : ''}`}
-              >
-                <span className="text-[9px] font-bold leading-none truncate w-full">
-                  {d.shortLabel}
-                </span>
-                <span className="text-xs leading-none" aria-hidden="true">
-                  {meta.badge}
-                </span>
-                <span className="text-[8.5px] font-semibold leading-tight truncate w-full">
-                  {meta.label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <p className="text-[10.5px] text-[#6C6054] leading-snug">
-          {activeCalendarSummary.isHiredToday
-            ? '🎉 Hoje é seu dia de Contratação: ponto isento e zero faltas hoje!'
-            : activeCalendarSummary.todayAttended
-              ? '✅ Ponto registrado hoje! Você está protegido contra falta no ciclo atual (00:00–23:59).'
-              : '⏳ Complete um turno até 23:59 para registrar presença hoje. Ao somar 3 faltas em 7 dias corridos, ocorre demissão.'}
-        </p>
+      <div className="space-y-2.5">
+        <CareerAttendanceMiniCalendar
+          contract={activeContract}
+          trackState={careerProgress.tracks[contractTrackId]}
+          isCurrentlyWorkingOnTrack={Boolean(isAlreadyWorking && activeWorkLabel)}
+          nowMs={nowMs}
+        />
 
         {onResignCareer && resignPreview && (
-          <div className="pt-1 border-t border-[#E5DDD0]">
+          <div className="bg-[#FAF7F2] border border-[#E5DDD0] rounded-xl p-3">
             {!confirmResign ? (
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[10.5px] text-[#6C6054]">
@@ -959,7 +881,17 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                     </div>
                   )}
                   {shiftsForDisplay.map((gig) => {
-                    const scaledCoins = getScaledCareerShiftReward(gig.rewardCoins, shiftPayLevel);
+                    const scaledCoins = getScaledCareerShiftReward(
+                      gig.rewardCoins,
+                      shiftPayLevel,
+                      shiftStreakDays
+                    );
+                    const scaledXp = getScaledCareerShiftXp(
+                      gig.xpReward,
+                      gig.shiftHours,
+                      shiftStreakDays
+                    );
+                    const durationXpBonusPct = getShiftDurationXpBonusPct(gig.shiftHours);
                     const isLocalFeatured = contextMeta?.recommendedShiftId === gig.id;
                     const reqLevel = gig.requiredLevel ?? 1;
                     const lockedByLevel = shiftPayLevel < reqLevel;
@@ -986,6 +918,16 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                                 Vaga do Local
                               </span>
                             )}
+                            {durationXpBonusPct > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-bold tabular-nums">
+                                +{durationXpBonusPct}% XP ({gig.shiftHours}h)
+                              </span>
+                            )}
+                            {shiftStreakDays > 0 && activeStreakBonusPct > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-orange-100 text-orange-900 border border-orange-200 text-[10px] font-bold tabular-nums">
+                                🔥 +{activeStreakBonusPct}% Ofensiva
+                              </span>
+                            )}
                             {lockedByLevel && (
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-stone-200 text-stone-800 text-[10px] font-bold">
                                 <Lock className="w-2.5 h-2.5" />
@@ -998,7 +940,7 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                               <Coins className="w-3.5 h-3.5" />+{scaledCoins} moedas
                             </span>
                             <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                              <Sparkles className="w-3.5 h-3.5" />+{gig.xpReward} XP
+                              <Sparkles className="w-3.5 h-3.5" />+{scaledXp} XP
                             </span>
                             <span className="inline-flex items-center gap-1">
                               <Clock className="w-3.5 h-3.5" />

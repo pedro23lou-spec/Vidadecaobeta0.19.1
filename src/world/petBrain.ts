@@ -36,7 +36,7 @@ import {
   type BathVariationStats,
   type PetSocialReadinessContext,
 } from '../services/lifeSystems';
-import { getScaledCareerShiftReward } from '../services/careers';
+import { getScaledCareerShiftReward, getScaledCareerShiftXp } from '../services/careers';
 import {
   computeHouseComfortIndex,
   findPath,
@@ -215,6 +215,7 @@ export function sendPetToWork(
     coins: number;
     hasFoodInFridge: boolean;
     careerLevelOverride?: 1 | 2 | 3 | 4 | 5;
+    careerStreakDays?: number;
   }
 ): { accepted: boolean; exploitedPenalty: number; reason?: 'grumpy'; survivalMode?: boolean } {
   const gm = getGenderMeta(pet.gender);
@@ -231,15 +232,18 @@ export function sendPetToWork(
   pet.secondsWithoutAttention = 0;
   const startedAt = Date.now();
   const durationMs = gig.durationSec * 1000;
+  const streakDays = survivalContext?.careerStreakDays ?? 0;
   const baseWorkReward =
     gig.careerTrack && survivalContext?.careerLevelOverride
-      ? getScaledCareerShiftReward(gig.rewardCoins, survivalContext.careerLevelOverride)
+      ? getScaledCareerShiftReward(gig.rewardCoins, survivalContext.careerLevelOverride, streakDays)
       : getScaledWorkReward(gig.rewardCoins, pet.careerXp ?? 0);
   pet.activeWorkReward = hasHappinessBoost(pet, 'sorte_grande_bairro')
     ? Math.max(1, Math.round(baseWorkReward * 1.12))
     : baseWorkReward;
   pet.activeWorkLabel = gig.title;
-  pet.activeWorkXp = gig.xpReward;
+  pet.activeWorkXp = gig.careerTrack
+    ? getScaledCareerShiftXp(gig.xpReward, gig.shiftHours, streakDays)
+    : gig.xpReward;
   pet.stateTimer = gig.durationSec;
   pet.workStartTime = startedAt;
   pet.workDurationMs = durationMs;
