@@ -843,7 +843,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-5 bg-[#1B1612]/65 backdrop-blur-xs"
+      className="fixed inset-0 z-[45] flex items-center justify-center p-2.5 sm:p-5 bg-[#1B1612]/65 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={storeTitle}

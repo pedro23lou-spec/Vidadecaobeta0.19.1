@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   Briefcase,
   CalendarDays,
   Clock,
@@ -9,6 +10,7 @@ import {
   LogOut,
   Sparkles,
   UserPlus,
+  Users,
   X,
   Zap,
 } from 'lucide-react';
@@ -24,9 +26,7 @@ import type {
   WorkGig,
 } from '../types/game';
 import {
-  ALL_CAREER_ESTABLISHMENTS,
   CAREER_TRACK_DEFINITIONS,
-  ESTABLISHMENT_LABELS,
   evaluateCareerTrack,
   getEstablishmentForTrack,
   getScaledCareerShiftReward,
@@ -234,19 +234,23 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [showStaffModal, setShowStaffModal] = useState(false);
   const [activeTab, setActiveTab] = useState<WorkTab>('all');
   const { guard } = useMenuOpenGuard(isOpen, 750, workContext);
   const { guard: guardAbandonConfirm } = useMenuOpenGuard(isOpen && confirmAbandon, 750);
   const { guard: guardResignConfirm } = useMenuOpenGuard(isOpen && confirmResign, 750);
+  const { guard: guardStaffConfirm } = useMenuOpenGuard(isOpen && showStaffModal, 750);
 
   useEffect(() => {
     if (!isOpen) {
       setConfirmAbandon(false);
       setConfirmResign(false);
+      setShowStaffModal(false);
       return;
     }
     setActiveTab('all');
     setConfirmResign(false);
+    setShowStaffModal(false);
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
@@ -350,12 +354,6 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
       )
     : null;
 
-  const openEstablishmentsToday = careerProgress
-    ? ALL_CAREER_ESTABLISHMENTS.filter((est) =>
-        isEstablishmentOpenForApplications(careerProgress, est, nowMs)
-      )
-    : [];
-
   const shiftsForDisplay: WorkGig[] = selectedTrackDef
     ? selectedTrackDef.shifts
     : activeContractDef
@@ -371,6 +369,22 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
   const orderedQuickGigs = contextMeta
     ? QUICK_GIG_ITEMS.filter((q) => q.id === contextMeta.recommendedQuickGigId)
     : QUICK_GIG_ITEMS;
+
+  const contractedQuickGigId: QuickGigId | null = activeContract
+    ? WORK_CONTEXT_META[activeContract.establishmentId].recommendedQuickGigId
+    : null;
+
+  const selectedVenueId: CityWorkplaceVenueId | null =
+    workContext === 'mercado'
+      ? 'mercado'
+      : workContext === 'loja_instrumentos'
+        ? 'loja_instrumentos'
+        : workContext === 'prefeitura'
+          ? 'prefeitura'
+          : workContext === 'laboratorio'
+            ? 'laboratorio'
+            : null;
+  const venueCoworkers = selectedVenueId ? getResidentsForVenue(residents, selectedVenueId) : [];
 
   const renderAttendanceCalendarAndResign = (contractTrackId: CareerHubId) => {
     if (!activeContract || activeContract.trackId !== contractTrackId || !activeCalendarSummary) {
@@ -488,7 +502,7 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#1B1612]/65 backdrop-blur-xs"
+      className="fixed inset-0 z-[45] flex items-center justify-center p-3 sm:p-4 bg-[#1B1612]/65 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="Portão de Trabalho"
@@ -497,11 +511,43 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
       })}
     >
       <div className="w-full max-w-lg bg-[#FAF7F2] border border-[#DFD5C5] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
-        <div className="px-5 py-4 border-b border-[#E5DDD0] bg-[#F5EFE6] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Briefcase className="w-5 h-5 text-amber-700" />
-            <div>
-              <h2 className="font-display font-bold text-lg text-[#2B2520]">
+        <div className="px-4 sm:px-5 pt-3.5 pb-3 border-b border-[#E5DDD0] bg-[#F5EFE6] space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={guard(onClose)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#2B2520] text-[#FAF7F2] text-xs font-bold hover:bg-[#3D352E] active:scale-95 transition-all cursor-pointer shadow-xs whitespace-nowrap"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>{inCity && selectedVenueId ? 'Voltar' : inCity ? 'Voltar à Cidade' : 'Voltar'}</span>
+            </button>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {selectedVenueId && (
+                <button
+                  type="button"
+                  onClick={guard(() => setShowStaffModal(true))}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-white border border-[#D4C8B6] text-[#2B2520] text-xs font-bold hover:bg-[#EFE8DC] active:scale-95 transition-all cursor-pointer shadow-xs whitespace-nowrap"
+                >
+                  <Users className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>Funcionários</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={guard(onClose)}
+                aria-label="Fechar"
+                className="p-2 rounded-xl text-[#6C6054] hover:text-[#2B2520] hover:bg-[#E5DDD0]/60 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Briefcase className="w-5 h-5 text-amber-700 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="font-display font-bold text-base sm:text-lg text-[#2B2520] leading-tight">
                 {contextMeta ? `${contextMeta.emoji} ${contextMeta.title}` : 'Carreira · Portão da Cidade'}
               </h2>
               <p className="text-xs text-[#6C6054] tabular-nums">
@@ -510,54 +556,7 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {inCity && (
-              <button
-                type="button"
-                onClick={guard(onClose)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#2B2520] text-[#FAF7F2] text-xs font-bold hover:bg-[#3D352E] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                🏙️ Voltar à Cidade
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={guard(onClose)}
-              aria-label="Fechar"
-              className="p-2 rounded-xl text-[#6C6054] hover:text-[#2B2520] hover:bg-[#E5DDD0]/60 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
         </div>
-
-        {/* Venue Switcher Bar (only in General City Gate view, hidden inside specific establishments) */}
-        {onChangeWorkContext && workContext === 'all' && (
-          <div className="px-5 pt-2.5 pb-1.5 bg-[#F5EFE6]/70 border-b border-[#EFE8DC] flex items-center gap-1.5 overflow-x-auto">
-            {(
-              [
-                { id: 'all', label: '🌐 Visão Geral' },
-                { id: 'mercado', label: '🛒 Mercado' },
-                { id: 'loja_instrumentos', label: '🎸 Instrumentos' },
-                { id: 'prefeitura', label: '🏛️ Prefeitura' },
-                { id: 'laboratorio', label: '🔬 Lab & Tech' },
-              ] as Array<{ id: CityWorkContext; label: string }>
-            ).map((ctxOpt) => (
-              <button
-                key={ctxOpt.id}
-                type="button"
-                onClick={guard(() => onChangeWorkContext(ctxOpt.id))}
-                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                  workContext === ctxOpt.id
-                    ? 'bg-amber-700 text-white'
-                    : 'bg-white border border-[#E5DDD0] text-[#5C5044] hover:bg-[#EFE8DC]'
-                }`}
-              >
-                {ctxOpt.label}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* Modality Filter Bar */}
         <div className="px-5 pt-2.5 pb-2 bg-[#FAF7F2] border-b border-[#EFE8DC] flex items-center gap-1.5 overflow-x-auto">
@@ -637,74 +636,6 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                   </button>
                 </div>
               )}
-              {workContext !== 'all' && (() => {
-                const venueId: CityWorkplaceVenueId =
-                  workContext === 'mercado'
-                    ? 'mercado'
-                    : workContext === 'loja_instrumentos'
-                      ? 'loja_instrumentos'
-                      : workContext === 'prefeitura'
-                        ? 'prefeitura'
-                        : 'laboratorio';
-                const coworkers = getResidentsForVenue(residents, venueId);
-                if (coworkers.length === 0) return null;
-                const nowDate = new Date(nowMs);
-                return (
-                  <div className="pt-1 border-t border-amber-200/80 space-y-1.5">
-                    <p className="text-[10.5px] font-bold text-amber-950 uppercase tracking-wider">
-                      Equipe &amp; Escala do Local
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      {coworkers.map((res) => {
-                        const onShift = isResidentOnWorkSchedule(res, nowDate);
-                        const st = getResidentParkStatus(res, nowDate);
-                        const isDayOff = nowDate.getDay() === res.dayOffWeekday;
-                        return (
-                          <div
-                            key={res.id}
-                            className="flex items-center gap-2 rounded-xl bg-white/90 border border-amber-200 px-2.5 py-1.5"
-                          >
-                            <div className="w-8 h-8 rounded-lg bg-[#FAF7F2] border border-[#E5DDD0] flex items-center justify-center shrink-0">
-                              <ResidentPortrait resident={res} isVendorOnDuty={false} size={30} />
-                            </div>
-                            <div className="min-w-0 text-[10.5px]">
-                              <div className="font-bold text-[#2B2520] truncate">
-                                {res.hasMet ? res.name : '?????'}
-                              </div>
-                              <div className="text-[#6C6054] truncate">
-                                {res.hasMet
-                                  ? `${res.workSchedule?.scheduleSummary ?? 'Turno regular'} · Folga ${WEEKDAY_SHORT_PT[res.dayOffWeekday]}`
-                                  : 'Você ainda não conheceu este pet.'}
-                              </div>
-                              <div
-                                className={`font-semibold text-[10px] ${
-                                  onShift
-                                    ? 'text-emerald-700'
-                                    : isDayOff
-                                      ? 'text-amber-700'
-                                      : 'text-[#7A6E61]'
-                                }`}
-                              >
-                                {!res.hasMet
-                                  ? onShift
-                                    ? '💼 Em atendimento no local (???)'
-                                    : '🔒 Escala oculta (???)'
-                                  : onShift
-                                    ? '💼 Em turno no local agora'
-                                    : isDayOff
-                                      ? '🏖️ Folga hoje'
-                                      : st === 'strolling_park'
-                                        ? '🌳 Passeando no Parque'
-                                        : '🏠 Fora do turno'}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
           )}
 
@@ -776,32 +707,15 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                       )}
                     </>
                   ) : (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-rose-900 leading-snug">
-                        🔴 {selectedTrackDef.venueTitle} está sem vagas disponíveis hoje. A disponibilidade muda diariamente!
-                      </p>
-                      {openEstablishmentsToday.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10.5px] text-[#6C6054]">Com vaga hoje:</span>
-                          {openEstablishmentsToday.map((estId) => (
-                            <button
-                              key={estId}
-                              type="button"
-                              onClick={guard(() => onChangeWorkContext?.(estId))}
-                              className="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 text-[10.5px] font-bold hover:bg-emerald-100 cursor-pointer"
-                            >
-                              🟢 {ESTABLISHMENT_LABELS[estId]}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    <p className="text-[11px] font-semibold text-rose-900 leading-snug">
+                      🔴 {selectedTrackDef.venueTitle} está sem vagas disponíveis hoje. A disponibilidade muda diariamente — visite outros estabelecimentos da cidade ou volte amanhã!
+                    </p>
                   )}
                 </div>
               )}
 
               {isEmployedInAnotherTrack && activeContractDef && (
-                <div className="rounded-xl p-3 border bg-amber-50/80 border-amber-300 space-y-1.5">
+                <div className="rounded-xl p-3 border bg-amber-50/80 border-amber-300">
                   <p className="text-[11px] text-amber-950 leading-snug">
                     🔒 <strong>Contrato Único Ativo:</strong> você já trabalha em{' '}
                     <strong>
@@ -809,15 +723,6 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                     </strong>
                     . Peça demissão do emprego atual antes de se candidatar aqui.
                   </p>
-                  {onChangeWorkContext && activeContract && (
-                    <button
-                      type="button"
-                      onClick={guard(() => onChangeWorkContext(activeContract.establishmentId))}
-                      className="text-[11px] font-bold text-amber-900 hover:underline cursor-pointer"
-                    >
-                      Ir para meu emprego atual →
-                    </button>
-                  )}
                 </div>
               )}
 
@@ -928,72 +833,14 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                 </div>
               ) : (
                 <div className="bg-white border border-[#DFD5C5] rounded-2xl p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display font-bold text-sm text-[#2B2520]">
-                      📋 Sem Emprego Ativo
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-bold">
-                      {openEstablishmentsToday.length} prédio(s) com vaga hoje
-                    </span>
-                  </div>
+                  <h3 className="font-display font-bold text-sm text-[#2B2520]">
+                    📋 Sem Emprego Ativo
+                  </h3>
                   <p className="text-[11px] text-[#5C5044] leading-relaxed">
-                    Escolha um dos estabelecimentos com <strong>Vaga Aberta</strong> abaixo para se candidatar (máximo de 1 emprego ativo por vez).
+                    {petName} não possui contrato ativo no momento. Visite os estabelecimentos da cidade (<strong>Mercadinho</strong>, <strong>Loja de Instrumentos</strong>, <strong>Prefeitura</strong> ou <strong>Laboratório &amp; Tech</strong>) para descobrir vagas abertas e se candidatar!
                   </p>
                 </div>
               )}
-
-              {/* Daily City Vacancies Directory */}
-              <div className="bg-white border border-[#E5DDD0] rounded-2xl p-3.5 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="font-display font-bold text-xs text-[#2B2520] uppercase tracking-wider">
-                    Vagas Disponíveis Hoje na Cidade
-                  </h4>
-                  <span className="text-[10.5px] text-[#6C6054]">Atualiza todo dia (00:00)</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {ALL_CAREER_ESTABLISHMENTS.map((estId) => {
-                    const isEmployedEst = activeContract?.establishmentId === estId;
-                    const isOpenEst = isEstablishmentOpenForApplications(careerProgress, estId, nowMs);
-                    const meta = WORK_CONTEXT_META[estId];
-                    return (
-                      <button
-                        key={estId}
-                        type="button"
-                        onClick={guard(() => onChangeWorkContext?.(estId))}
-                        className={`rounded-xl border p-2.5 text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                          isEmployedEst
-                            ? 'bg-sky-50 border-sky-300 hover:bg-sky-100/70'
-                            : isOpenEst
-                              ? 'bg-emerald-50/70 border-emerald-300 hover:bg-emerald-100/70'
-                              : 'bg-[#FAF7F2] border-[#E5DDD0] hover:bg-[#EFE8DC]'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#2B2520] truncate">
-                            {meta.emoji} {meta.title}
-                          </p>
-                          <p
-                            className={`text-[10.5px] font-bold mt-0.5 ${
-                              isEmployedEst
-                                ? 'text-sky-800'
-                                : isOpenEst
-                                  ? 'text-emerald-800'
-                                  : 'text-rose-800'
-                            }`}
-                          >
-                            {isEmployedEst
-                              ? '💼 Seu Emprego'
-                              : isOpenEst
-                                ? '🟢 Vaga Aberta'
-                                : '🔴 Sem Vagas no Momento'}
-                          </p>
-                        </div>
-                        <span className="text-[11px] font-bold text-[#5C5044] shrink-0">Abrir →</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
           )}
 
@@ -1100,16 +947,15 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                 </div>
               ) : shiftsForDisplay.length === 0 ? (
                 <div className="rounded-xl bg-[#FAF7F2] border border-dashed border-[#DFD5C5] p-3.5 text-center text-xs text-[#5C5044]">
-                  {petName} ainda não possui emprego ativo. Selecione um estabelecimento com{' '}
-                  <strong>🟢 Vaga Aberta</strong> acima e candidate-se para desbloquear os turnos!
+                  {petName} ainda não possui emprego ativo. Visite um estabelecimento na cidade para verificar vagas disponíveis, se candidatar e desbloquear os turnos e bicos!
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   {selectedTrackDef && !isEmployedInSelectedTrack && (
                     <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-950">
                       {!activeContract
-                        ? '📝 Candidate-se à vaga deste local acima para liberar estes turnos.'
-                        : `🔒 Contrato único ativo em ${activeContractDef?.venueTitle}. Peça demissão lá para trabalhar aqui.`}
+                        ? '📝 Candidate-se à vaga deste local acima para liberar os turnos e bicos.'
+                        : `🔒 Contrato único ativo em ${activeContractDef?.venueTitle}. Peça demissão lá antes de trabalhar aqui.`}
                     </div>
                   )}
                   {shiftsForDisplay.map((gig) => {
@@ -1210,7 +1056,7 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6C6054]">
                 <span>
-                  1 carga a cada 5 min reais · <strong>-10% Energia</strong> · 100% aceitação.
+                  1 carga a cada 5 min reais · <strong>-10% Energia</strong> · Exclusivo do emprego contratado.
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded-md border font-semibold tabular-nums ${
@@ -1231,6 +1077,20 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                 </span>
               </div>
 
+              {selectedTrackDef && !isEmployedInSelectedTrack && (
+                <div className="rounded-xl bg-white/90 border border-amber-300 px-3 py-2 text-[11px] font-semibold text-amber-950">
+                  {!activeContract
+                    ? '📝 Candidate-se à vaga deste local acima para liberar os bicos rápidos.'
+                    : `🔒 Bicos rápidos liberados apenas no emprego contratado (${activeContractDef?.venueTitle}).`}
+                </div>
+              )}
+
+              {!selectedTrackDef && !activeContract && (
+                <div className="rounded-xl bg-white/90 border border-amber-300 px-3 py-2 text-[11px] font-semibold text-amber-950">
+                  📝 Contrate-se em um estabelecimento da cidade para desbloquear turnos e bicos rápidos!
+                </div>
+              )}
+
               {capReached && (
                 <p className="text-[11px] text-amber-900 bg-white/75 border border-amber-200 rounded-xl px-3 py-1.5">
                   Você já ganhou {quickGigHourlyCap.capCoins} moedas em Bicos nesta hora. Ainda
@@ -1241,15 +1101,22 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
               <div className="space-y-2">
                 {orderedQuickGigs.map((item) => {
                   const lockedByPc = item.requiresComputer && !hasComputer;
+                  const lockedByContract = selectedTrackDef
+                    ? !isEmployedInSelectedTrack
+                    : !activeContract || contractedQuickGigId !== item.id;
                   const disabled =
-                    isAlreadyWorking || noCharges || quickGigLowEnergy || lockedByPc;
+                    lockedByContract ||
+                    isAlreadyWorking ||
+                    noCharges ||
+                    quickGigLowEnergy ||
+                    lockedByPc;
                   const isLocalGig = contextMeta?.recommendedQuickGigId === item.id;
 
                   return (
                     <div
                       key={item.id}
                       className={`rounded-xl p-3 border flex items-center justify-between gap-3 ${
-                        lockedByPc
+                        lockedByContract || lockedByPc
                           ? 'bg-[#F3ECE1]/80 border-[#DFD5C5] opacity-85'
                           : isLocalGig
                             ? 'bg-white border-amber-500 ring-1 ring-amber-300'
@@ -1264,7 +1131,7 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                           <h4 className="font-display font-bold text-xs sm:text-sm text-[#2B2520]">
                             {item.title}
                           </h4>
-                          {isLocalGig && (
+                          {isLocalGig && !lockedByContract && (
                             <span className="px-1.5 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-bold">
                               Bico do Local
                             </span>
@@ -1298,15 +1165,17 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                             : 'bg-amber-600 text-white hover:bg-amber-700 cursor-pointer shadow-xs'
                         }`}
                       >
-                        {lockedByPc
-                          ? '🔒 Sem PC'
-                          : isAlreadyWorking
-                            ? 'Em turno'
-                            : noCharges
-                              ? '0/3 cargas'
-                              : quickGigLowEnergy
-                                ? 'Sem energia'
-                                : 'Começar'}
+                        {lockedByContract
+                          ? '🔒 Sem Contrato'
+                          : lockedByPc
+                            ? '🔒 Sem PC'
+                            : isAlreadyWorking
+                              ? 'Em turno'
+                              : noCharges
+                                ? '0/3 cargas'
+                                : quickGigLowEnergy
+                                  ? 'Sem energia'
+                                  : 'Começar'}
                       </button>
                     </div>
                   );
@@ -1316,6 +1185,113 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Funcionários & Escala Overlay inside WorkGateModal */}
+      {showStaffModal && selectedVenueId && contextMeta && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1B1612]/60 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Funcionários · ${contextMeta.title}`}
+          onClick={guardStaffConfirm((e) => {
+            if (e.target === e.currentTarget) setShowStaffModal(false);
+          })}
+        >
+          <div className="w-full max-w-md max-h-[82dvh] bg-[#FAF7F2] border-2 border-[#DFD5C5] rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 bg-[#F5EFE6] border-b border-[#E5DDD0] flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center shrink-0">
+                  <Users className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-display font-bold text-sm sm:text-base text-[#2B2520] truncate">
+                    Funcionários &amp; Escala · {contextMeta.title}
+                  </h3>
+                  <p className="text-[11px] text-[#6C6054] truncate">
+                    Conhecidos revelam nome, função e escala; desconhecidos ficam ocultos
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={guardStaffConfirm(() => setShowStaffModal(false))}
+                aria-label="Fechar funcionários"
+                className="p-1.5 rounded-xl text-[#6C6054] hover:bg-[#E5DDD0] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-2.5">
+              {venueCoworkers.length === 0 ? (
+                <p className="text-xs text-[#6C6054] text-center py-4">
+                  Nenhum funcionário escalado neste local no momento.
+                </p>
+              ) : (
+                (() => {
+                  const nowDate = new Date(nowMs);
+                  return venueCoworkers.map((res) => {
+                    const onShift = isResidentOnWorkSchedule(res, nowDate);
+                    const st = getResidentParkStatus(res, nowDate);
+                    const isDayOff = nowDate.getDay() === res.dayOffWeekday;
+                    return (
+                      <div
+                        key={res.id}
+                        className="rounded-2xl bg-white border border-[#E5DDD0] p-3 flex items-center gap-3"
+                      >
+                        <div className="w-11 h-11 rounded-xl bg-[#FAF7F2] border border-[#DFD5C5] flex items-center justify-center shrink-0">
+                          <ResidentPortrait resident={res} isVendorOnDuty={false} size={42} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-xs sm:text-sm text-[#2B2520] truncate">
+                            {res.hasMet ? res.name : '?????'}
+                          </div>
+                          <p className="text-[11px] text-[#6C6054] mt-0.5 truncate">
+                            {res.hasMet
+                              ? `${res.workSchedule?.occupationLabel ?? res.futureJobMeta.occupationLabel} · ${res.workSchedule?.scheduleSummary ?? 'Turno regular'} · Folga ${WEEKDAY_SHORT_PT[res.dayOffWeekday]}`
+                              : 'Você ainda não conheceu este morador.'}
+                          </p>
+                          <p
+                            className={`text-[10.5px] font-semibold mt-0.5 ${
+                              onShift
+                                ? 'text-emerald-700'
+                                : isDayOff
+                                  ? 'text-amber-700'
+                                  : 'text-[#7A6E61]'
+                            }`}
+                          >
+                            {!res.hasMet
+                              ? onShift
+                                ? '💼 Em atendimento no local (???)'
+                                : '🔒 Escala oculta (???)'
+                              : onShift
+                                ? '💼 Em turno agora'
+                                : isDayOff
+                                  ? '🏖️ Folga hoje'
+                                  : st === 'strolling_park'
+                                    ? '🌳 Passeando no Parque'
+                                    : '🏠 Fora do turno'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()
+              )}
+            </div>
+
+            <div className="px-4 py-3 border-t border-[#E5DDD0] bg-[#F5EFE6] shrink-0">
+              <button
+                type="button"
+                onClick={guardStaffConfirm(() => setShowStaffModal(false))}
+                className="w-full py-2 rounded-xl bg-[#2B2520] text-[#FAF7F2] text-xs font-bold hover:bg-[#3D352E] cursor-pointer"
+              >
+                Voltar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

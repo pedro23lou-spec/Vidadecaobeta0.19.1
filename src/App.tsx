@@ -55,7 +55,7 @@ import {
 import { TvChannelModal } from './components/TvChannelModal';
 import { WishesPanel } from './components/WishesPanel';
 import { computeEarlyAbandonPayout, WorkGateModal } from './components/WorkGateModal';
-import { CITY_HOUSES, CITY_LANDMARKS, type CityWorkContext } from './world/cityData';
+import { CITY_HOUSES, CITY_LANDMARKS, WORK_CONTEXT_META, type CityWorkContext } from './world/cityData';
 import type { PetMoodEmotion, ScreenApproachRenderState } from './world/canvasRenderer';
 import {
   applyHiddenFurnitureDamage,
@@ -12832,6 +12832,29 @@ export default function App() {
     const pet = petRef.current;
     if (pet.state === 'WORKING') {
       addFloatingNotice(pet.x, pet.y - 28, 'Pet trabalhando agora!', '#D97706');
+      return;
+    }
+
+    const activeContract = careerProgressRef.current.activeEmployment;
+    if (!activeContract) {
+      soundFx.playStartle();
+      addFloatingNotice(
+        pet.x,
+        pet.y - 30,
+        '🔒 Contrate-se em um emprego antes de trabalhar!',
+        '#D97706'
+      );
+      return;
+    }
+    const allowedGigId = WORK_CONTEXT_META[activeContract.establishmentId].recommendedQuickGigId;
+    if (gigId !== allowedGigId) {
+      soundFx.playStartle();
+      addFloatingNotice(
+        pet.x,
+        pet.y - 30,
+        '🔒 Bicos rápidos só ficam disponíveis no emprego contratado!',
+        '#D97706'
+      );
       return;
     }
 

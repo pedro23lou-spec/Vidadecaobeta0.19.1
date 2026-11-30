@@ -54,7 +54,6 @@ import type {
 } from '../types/game';
 import {
   isCafeteriaEventOpen,
-  isEstablishmentOpenForApplications,
 } from '../services/careers';
 import {
   getComplementaryBonds,
@@ -1714,7 +1713,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
           const cafeOpen = isCafeteriaEventOpen(Date.now());
           const hovered = hoveredTargetRef.current;
 
-          const nowMsForCity = Date.now();
           const cp = propsRef.current.careerProgress;
           for (const lm of CITY_LANDMARKS) {
             const isHov = Boolean(hovered?.kind === 'landmark' && hovered.id === lm.id);
@@ -1727,20 +1725,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                   bg: '#E0F2FE',
                   border: '#0284C7',
                   fg: '#075985',
-                };
-              } else if (isEstablishmentOpenForApplications(cp, estId, nowMsForCity)) {
-                vacancyBadge = {
-                  text: '🟢 Vaga Aberta',
-                  bg: '#DCFCE7',
-                  border: '#16A34A',
-                  fg: '#166534',
-                };
-              } else {
-                vacancyBadge = {
-                  text: '🔴 Sem Vaga',
-                  bg: '#FFE4E6',
-                  border: '#E11D48',
-                  fg: '#9F1239',
                 };
               }
             }
@@ -2515,24 +2499,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                     </div>
                   )}
 
-                  {careerProgress && (
-                    <div
-                      className={`rounded-xl border px-3 py-2 text-[11px] font-bold ${
-                        careerProgress.activeEmployment?.establishmentId === 'mercado'
-                          ? 'bg-sky-50 border-sky-300 text-sky-900'
-                          : isEstablishmentOpenForApplications(careerProgress, 'mercado')
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                            : 'bg-rose-50 border-rose-300 text-rose-900'
-                      }`}
-                    >
-                      {careerProgress.activeEmployment?.establishmentId === 'mercado'
-                        ? '💼 Este é o seu emprego ativo atual.'
-                        : isEstablishmentOpenForApplications(careerProgress, 'mercado')
-                          ? '🟢 Vaga Aberta Hoje no Mercadinho! Entre para se candidatar.'
-                          : '🔴 Sem Vagas no Momento no Mercadinho (bicos continuam disponíveis).'}
-                    </div>
-                  )}
-
                   <div className="space-y-2.5">
                     <button
                       type="button"
@@ -2582,7 +2548,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                     <button
                       type="button"
                       onClick={guardArrivalMenu(() => {
-                        setArrivalMenu(null);
                         onOpenWorkContext('mercado');
                       })}
                       className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer text-left shadow-xs"
@@ -2591,10 +2556,10 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                         <Briefcase className="w-5 h-5 shrink-0" />
                         <div>
                           <p className="font-display font-bold text-sm">
-                            💼 Trabalhar no Mercado
+                            💼 Carreira &amp; Trabalho
                           </p>
                           <p className="text-[11px] text-amber-100">
-                            Turnos de 2h/4h/8h e bico Separador Express (Carisma &amp; Culinária)
+                            Vagas disponíveis, turnos e bicos do mercado
                           </p>
                         </div>
                       </div>
@@ -2612,14 +2577,14 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                         className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white border border-[#DFD5C5] text-[#2B2520] text-xs font-bold hover:bg-[#F5EFE6] cursor-pointer"
                       >
                         <Users className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                        <span>Ver Funcionários</span>
+                        <span>Funcionários</span>
                       </button>
                       <button
                         type="button"
                         onClick={guardArrivalMenu(() => setArrivalMenu(null))}
                         className="py-2.5 px-3 rounded-xl bg-[#EFE8DC] text-[#2B2520] text-xs font-bold hover:bg-[#E5DDD0] cursor-pointer"
                       >
-                        ↩️ Ficar na Calçada
+                        ↩️ Voltar à Cidade
                       </button>
                     </div>
                   </div>
@@ -2820,7 +2785,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                         className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white border border-[#DFD5C5] text-[#2B2520] text-xs font-bold hover:bg-[#F5EFE6] cursor-pointer"
                       >
                         <Users className="w-3.5 h-3.5 text-amber-800 shrink-0" />
-                        <span>Ver Funcionários</span>
+                        <span>Funcionários</span>
                       </button>
                       <button
                         type="button"
@@ -2860,24 +2825,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                     </button>
                   </div>
 
-                  {careerProgress && (
-                    <div
-                      className={`rounded-xl border px-3 py-2 text-[11px] font-bold ${
-                        careerProgress.activeEmployment?.establishmentId === 'loja_instrumentos'
-                          ? 'bg-sky-50 border-sky-300 text-sky-900'
-                          : isEstablishmentOpenForApplications(careerProgress, 'loja_instrumentos')
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                            : 'bg-rose-50 border-rose-300 text-rose-900'
-                      }`}
-                    >
-                      {careerProgress.activeEmployment?.establishmentId === 'loja_instrumentos'
-                        ? '💼 Este é o seu emprego ativo atual.'
-                        : isEstablishmentOpenForApplications(careerProgress, 'loja_instrumentos')
-                          ? '🟢 Vaga Aberta Hoje na Carreira Musical!'
-                          : '🔴 Sem Vagas no Momento na Carreira Musical.'}
-                    </div>
-                  )}
-
                   <div className="space-y-2.5">
                     <button
                       type="button"
@@ -2885,20 +2832,41 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                         setArrivalMenu(null);
                         onOpenShop('loja_instrumentos', 'instruments');
                       })}
-                      className="w-full flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer font-display font-bold text-sm shadow-xs"
+                      className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer text-left shadow-xs"
                     >
-                      🎸 Entrar na Loja de Instrumentos
+                      <div className="flex items-center gap-2.5">
+                        <ShoppingBag className="w-5 h-5 shrink-0" />
+                        <div>
+                          <p className="font-display font-bold text-sm">
+                            🎸 Entrar na Loja de Instrumentos
+                          </p>
+                          <p className="text-[11px] text-orange-100">
+                            Instrumentos musicais, itens de prática e repertório
+                          </p>
+                        </div>
+                      </div>
                     </button>
+
                     <button
                       type="button"
                       onClick={guardArrivalMenu(() => {
-                        setArrivalMenu(null);
                         onOpenWorkContext('loja_instrumentos');
                       })}
-                      className="w-full flex items-center justify-center gap-2 p-3 rounded-2xl bg-indigo-700 text-white hover:bg-indigo-800 transition-colors cursor-pointer font-display font-bold text-xs shadow-xs"
+                      className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-indigo-700 text-white hover:bg-indigo-800 transition-colors cursor-pointer text-left shadow-xs"
                     >
-                      💼 Carreira Musical (Requisitos &amp; Turnos)
+                      <div className="flex items-center gap-2.5">
+                        <Briefcase className="w-5 h-5 shrink-0" />
+                        <div>
+                          <p className="font-display font-bold text-sm">
+                            💼 Carreira Musical
+                          </p>
+                          <p className="text-[11px] text-indigo-100">
+                            Vagas disponíveis, requisitos de nível, turnos e bicos
+                          </p>
+                        </div>
+                      </div>
                     </button>
+
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -2911,7 +2879,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                         className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white border border-[#DFD5C5] text-[#2B2520] text-xs font-bold hover:bg-[#F5EFE6] cursor-pointer"
                       >
                         <Users className="w-3.5 h-3.5 text-orange-700 shrink-0" />
-                        <span>Ver Funcionários</span>
+                        <span>Funcionários</span>
                       </button>
                       <button
                         type="button"
@@ -2960,43 +2928,25 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                         </button>
                       </div>
 
-                      {careerProgress && (
-                        <div
-                          className={`rounded-xl border px-3 py-2 text-[11px] font-bold ${
-                            careerProgress.activeEmployment?.establishmentId ===
-                            (arrivalMenu.workContext as CityWorkplaceEstablishmentId)
-                              ? 'bg-sky-50 border-sky-300 text-sky-900'
-                              : isEstablishmentOpenForApplications(
-                                    careerProgress,
-                                    arrivalMenu.workContext as CityWorkplaceEstablishmentId
-                                  )
-                                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                                : 'bg-rose-50 border-rose-300 text-rose-900'
-                          }`}
-                        >
-                          {careerProgress.activeEmployment?.establishmentId ===
-                          (arrivalMenu.workContext as CityWorkplaceEstablishmentId)
-                            ? '💼 Este é o seu emprego ativo atual.'
-                            : isEstablishmentOpenForApplications(
-                                  careerProgress,
-                                  arrivalMenu.workContext as CityWorkplaceEstablishmentId
-                                )
-                              ? '🟢 Vaga Aberta Hoje! Entre para se candidatar.'
-                              : '🔴 Sem Vagas no Momento para contratação fixa.'}
-                        </div>
-                      )}
-
                       <div className="space-y-2.5">
                         <button
                           type="button"
                           onClick={guardArrivalMenu(() => {
-                            setArrivalMenu(null);
                             onOpenWorkContext(arrivalMenu.workContext);
                           })}
-                          className="w-full flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-indigo-700 text-white hover:bg-indigo-800 transition-colors cursor-pointer font-display font-bold text-sm shadow-xs"
+                          className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-indigo-700 text-white hover:bg-indigo-800 transition-colors cursor-pointer text-left shadow-xs"
                         >
-                          <Briefcase className="w-4 h-4" />
-                          Entrar · Ver Vagas e Trabalhar
+                          <div className="flex items-center gap-2.5">
+                            <Briefcase className="w-5 h-5 shrink-0" />
+                            <div>
+                              <p className="font-display font-bold text-sm">
+                                💼 Carreira &amp; Trabalho
+                              </p>
+                              <p className="text-[11px] text-indigo-100">
+                                Vagas disponíveis, requisitos, turnos e bicos do local
+                              </p>
+                            </div>
+                          </div>
                         </button>
                         <div className="grid grid-cols-2 gap-2">
                           <button
@@ -3010,7 +2960,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                             className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white border border-[#DFD5C5] text-[#2B2520] text-xs font-bold hover:bg-[#F5EFE6] cursor-pointer"
                           >
                             <Users className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
-                            <span>Ver Funcionários</span>
+                            <span>Funcionários</span>
                           </button>
                           <button
                             type="button"
@@ -3047,7 +2997,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-display font-bold text-sm sm:text-base text-[#2B2520] truncate">
-                    Equipe · {staffViewerVenue.title}
+                    Funcionários &amp; Escala · {staffViewerVenue.title}
                   </h3>
                   <p className="text-[11px] text-[#6C6054] truncate">
                     Conhecidos revelam nome, função e escala; desconhecidos ficam ocultos
