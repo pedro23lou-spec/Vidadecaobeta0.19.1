@@ -671,10 +671,11 @@ export const ParkScene: React.FC<ParkSceneProps> = ({
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const rect = canvas.getBoundingClientRect();
+        const vw = canvas.clientWidth || canvas.getBoundingClientRect().width;
+        const vh = canvas.clientHeight || canvas.getBoundingClientRect().height;
         const dpr = window.devicePixelRatio || 1;
-        const targetW = Math.max(1, Math.round(rect.width * dpr));
-        const targetH = Math.max(1, Math.round(rect.height * dpr));
+        const targetW = Math.max(1, Math.round(vw * dpr));
+        const targetH = Math.max(1, Math.round(vh * dpr));
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
@@ -682,8 +683,6 @@ export const ParkScene: React.FC<ParkSceneProps> = ({
 
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          const vw = rect.width;
-          const vh = rect.height;
           const cam = camRef.current;
           const baseZoom = Math.max(0.72, Math.min(1.15, Math.min(vw / 720, vh / 520)));
           cam.userZoom += (cam.targetUserZoom - cam.userZoom) * Math.min(1, dt * 10);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMenuOpenGuard } from './hooks/useMenuOpenGuard';
 import { AchievementsModal } from './components/AchievementsModal';
 import { ArtGalleryModal } from './components/ArtGalleryModal';
@@ -2631,11 +2631,137 @@ export default function App() {
   const [activeScene, setActiveScene] = useState<'home' | 'city' | 'park' | 'neighbor_house'>('home');
   const activeSceneRef = useRef<'home' | 'city' | 'park' | 'neighbor_house'>('home');
   activeSceneRef.current = activeScene;
+  const sceneViewportRef = useRef<HTMLDivElement | null>(null);
+  const outgoingSnapshotRef = useRef<HTMLCanvasElement | null>(null);
+  const transitionOverlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sceneTransitionSeqRef = useRef(0);
+  const sceneTransitionTimerRef = useRef<number | null>(null);
+  const sceneEnterAnimRef = useRef<Animation | null>(null);
+  const sceneExitAnimRef = useRef<Animation | null>(null);
+  const [sceneTransition, setSceneTransition] = useState<{
+    id: number;
+    dir: 'zoom_out' | 'zoom_in';
+    hasSnapshot: boolean;
+  } | null>(null);
+
+  const switchActiveScene = useCallback(
+    (nextScene: 'home' | 'city' | 'park' | 'neighbor_house') => {
+      if (nextScene === activeSceneRef.current) return;
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!reducedMotion && typeof document !== 'undefined') {
+        let hasSnapshot = false;
+        const srcCanvas = sceneViewportRef.current?.querySelector('canvas');
+        if (srcCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
+          const snap =
+            outgoingSnapshotRef.current ?? document.createElement('canvas');
+          outgoingSnapshotRef.current = snap;
+          if (snap.width !== srcCanvas.width || snap.height !== srcCanvas.height) {
+            snap.width = srcCanvas.width;
+            snap.height = srcCanvas.height;
+          }
+          const sctx = snap.getContext('2d');
+          if (sctx) {
+            sctx.clearRect(0, 0, snap.width, snap.height);
+            sctx.drawImage(srcCanvas, 0, 0);
+            hasSnapshot = true;
+          }
+        }
+        sceneTransitionSeqRef.current += 1;
+        setSceneTransition({
+          id: sceneTransitionSeqRef.current,
+          dir: nextScene === 'city' ? 'zoom_out' : 'zoom_in',
+          hasSnapshot,
+        });
+      }
+      activeSceneRef.current = nextScene;
+      setActiveScene(nextScene);
+    },
+    []
+  );
+
+  useLayoutEffect(() => {
+    if (!sceneTransition) return;
+    if (sceneTransitionTimerRef.current !== null) {
+      window.clearTimeout(sceneTransitionTimerRef.current);
+      sceneTransitionTimerRef.current = null;
+    }
+    sceneEnterAnimRef.current?.cancel();
+    sceneExitAnimRef.current?.cancel();
+    sceneEnterAnimRef.current = null;
+    sceneExitAnimRef.current = null;
+
+    const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const viewportEl = sceneViewportRef.current;
+    if (viewportEl && typeof viewportEl.animate === 'function') {
+      sceneEnterAnimRef.current = viewportEl.animate(
+        sceneTransition.dir === 'zoom_out'
+          ? [
+              { opacity: 0.28, transform: 'scale(1.06)' },
+              { opacity: 1, transform: 'scale(1)' },
+            ]
+          : [
+              { opacity: 0.28, transform: 'scale(0.93)' },
+              { opacity: 1, transform: 'scale(1)' },
+            ],
+        { duration: 300, easing }
+      );
+    }
+
+    const overlayEl = transitionOverlayCanvasRef.current;
+    const snap = outgoingSnapshotRef.current;
+    if (sceneTransition.hasSnapshot && overlayEl && snap) {
+      if (overlayEl.width !== snap.width || overlayEl.height !== snap.height) {
+        overlayEl.width = snap.width;
+        overlayEl.height = snap.height;
+      }
+      const octx = overlayEl.getContext('2d');
+      if (octx) {
+        octx.clearRect(0, 0, overlayEl.width, overlayEl.height);
+        octx.drawImage(snap, 0, 0);
+      }
+      if (typeof overlayEl.animate === 'function') {
+        sceneExitAnimRef.current = overlayEl.animate(
+          sceneTransition.dir === 'zoom_out'
+            ? [
+                { opacity: 1, transform: 'scale(1)' },
+                { opacity: 0, transform: 'scale(0.91)' },
+              ]
+            : [
+                { opacity: 1, transform: 'scale(1)' },
+                { opacity: 0, transform: 'scale(1.07)' },
+              ],
+          { duration: 280, easing, fill: 'forwards' }
+        );
+      }
+    }
+
+    sceneTransitionTimerRef.current = window.setTimeout(() => {
+      sceneTransitionTimerRef.current = null;
+      sceneEnterAnimRef.current?.cancel();
+      sceneExitAnimRef.current?.cancel();
+      sceneEnterAnimRef.current = null;
+      sceneExitAnimRef.current = null;
+      setSceneTransition(null);
+    }, 310);
+  }, [sceneTransition?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (sceneTransitionTimerRef.current !== null) {
+        window.clearTimeout(sceneTransitionTimerRef.current);
+      }
+      sceneEnterAnimRef.current?.cancel();
+      sceneExitAnimRef.current?.cancel();
+    };
+  }, []);
+
   const openCityScene = useCallback(() => {
     setVisitingHouseId(null);
     setSelectedFurnitureId(null);
-    setActiveScene('city');
-  }, []);
+    switchActiveScene('city');
+  }, [switchActiveScene]);
   const [visitingHouseId, setVisitingHouseId] = useState<string | null>(null);
   const [socialOpen, setSocialOpen] = useState(false);
   const [socialFocusResidentId, setSocialFocusResidentId] = useState<string | null>(null);
@@ -7199,10 +7325,11 @@ export default function App() {
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const rect = canvas.getBoundingClientRect();
+        const cssW = canvas.clientWidth || canvas.getBoundingClientRect().width;
+        const cssH = canvas.clientHeight || canvas.getBoundingClientRect().height;
         const dpr = window.devicePixelRatio || 1;
-        const targetW = Math.round(rect.width * dpr);
-        const targetH = Math.round(rect.height * dpr);
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
@@ -7414,8 +7541,8 @@ export default function App() {
 
           renderWorldCanvas({
             ctx,
-            viewportWidth: rect.width,
-            viewportHeight: rect.height,
+            viewportWidth: cssW,
+            viewportHeight: cssH,
             cameraX: cam.x,
             cameraY: cam.y,
             zoom: cam.zoom,
@@ -10024,7 +10151,7 @@ export default function App() {
       setSelectedFurnitureId(null);
       setInventoryOpen(false);
       setShopOpen(false);
-      setActiveScene('home');
+      switchActiveScene('home');
       addFloatingNotice(
         initialSpot.x,
         initialSpot.y - 26,
@@ -12058,7 +12185,7 @@ export default function App() {
     activeParkOutingRef.current = null;
     setVisitingHouseId(null);
     setHomePartnerModalId(null);
-    setActiveScene('home');
+    switchActiveScene('home');
     setPetCityLocation('home');
     petCityLocationRef.current = 'home';
     setCityMapPetPos({ x: CITY_HOUSES[0].doorX, y: CITY_HOUSES[0].doorY });
@@ -12729,7 +12856,7 @@ export default function App() {
       pet.x = WORK_GATE.x;
       pet.y = WORK_GATE.y;
       setVisitingHouseId(null);
-      setActiveScene('home');
+      switchActiveScene('home');
       setPetCityLocation('home');
       petCityLocationRef.current = 'home';
       setCityMapPetPos({ x: CITY_HOUSES[0].doorX, y: CITY_HOUSES[0].doorY });
@@ -18602,7 +18729,7 @@ export default function App() {
       setSelectedFurnitureId(null);
       setPetCityLocation('parque');
       petCityLocationRef.current = 'parque';
-      setActiveScene('park');
+      switchActiveScene('park');
       completeWish('park_outing');
 
       soundFx.playCheer();
@@ -19045,7 +19172,7 @@ export default function App() {
     setSelectedFurnitureId(null);
     setPetCityLocation('parque');
     petCityLocationRef.current = 'parque';
-    setActiveScene('park');
+    switchActiveScene('park');
     completeWish('park_outing');
     if (rolled.spawnedTourist) {
       triggerHudBubble(
@@ -19053,7 +19180,7 @@ export default function App() {
         'speech'
       );
     }
-  }, [completeWish, triggerHudBubble]);
+  }, [completeWish, switchActiveScene, triggerHudBubble]);
 
   const handleNeighborReachedPark = useCallback((residentId: string) => {
     const next = applyNeighborWalkToParkOverride(
@@ -19387,7 +19514,8 @@ export default function App() {
         </div>
       )}
 
-      {activeScene === 'park' ? (
+      <div ref={sceneViewportRef} className="w-full h-full">
+        {activeScene === 'park' ? (
         <ParkScene
           petName={hudStats.name}
           appearance={petRef.current.appearance}
@@ -19443,7 +19571,7 @@ export default function App() {
       ) : activeScene === 'city' ? (
         <CityMapModal
           isOpen
-          onClose={() => setActiveScene('home')}
+          onClose={() => switchActiveScene('home')}
           petName={hudStats.name}
           petAppearance={petRef.current.appearance}
           equippedAccessory={equippedAccessory}
@@ -19506,7 +19634,7 @@ export default function App() {
             setVisitingHouseId(houseId);
             setPetCityLocation('bairro');
             petCityLocationRef.current = 'bairro';
-            setActiveScene('neighbor_house');
+            switchActiveScene('neighbor_house');
           }}
           onInviteCohabitation={handleInviteCohabitation}
           onOpenResidentInSocial={(residentId) => handleOpenSocialHub(residentId)}
@@ -19583,6 +19711,15 @@ export default function App() {
               ? 'cursor-crosshair'
               : 'cursor-grab active:cursor-grabbing'
           }`}
+        />
+      )}
+      </div>
+
+      {sceneTransition?.hasSnapshot && (
+        <canvas
+          ref={transitionOverlayCanvasRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[15] w-full h-[100dvh]"
         />
       )}
 
@@ -20753,7 +20890,7 @@ export default function App() {
           pendingOwnedSeedRef.current = seed;
           setActiveSeedToPlant(seed);
           setInventoryOpen(false);
-          setActiveScene('home');
+          switchActiveScene('home');
         }}
         onOpenBookshelfFromInventory={() => {
           const shelf = furnitureRef.current.find((x) => isBookshelfFurniture(x.type));

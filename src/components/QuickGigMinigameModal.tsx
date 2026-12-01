@@ -2254,28 +2254,6 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
     `${gigId}:cap:${scoreCount}`
   );
 
-  if (!isOpen) return null;
-
-  const meta = getGigMeta(gigId, petName, careerLevel);
-  const HeaderIcon = meta.Icon;
-  const roundMaxCoins = getQuickGigRoundMaxCoins(gigId, careerLevel, streakDays);
-  const estimatedCoins = computeQuickGigCoins(gigId, careerLevel, scoreCount, streakDays);
-  const finalCoins =
-    typeof hourlyRemainingCoins === 'number'
-      ? Math.min(estimatedCoins, Math.max(0, hourlyRemainingCoins))
-      : estimatedCoins;
-  const finalXp = computeQuickGigXp(gigId, careerLevel, scoreCount, streakDays);
-  const cappedByHourlyLimit = finalCoins < estimatedCoins;
-  const hitAnyCoinCap =
-    scoreCount > 0 &&
-    (estimatedCoins >= roundMaxCoins ||
-      (typeof hourlyRemainingCoins === 'number' &&
-        estimatedCoins >= Math.max(0, hourlyRemainingCoins)));
-
-  const payPct = Math.round(getTrackPayMultiplier(careerLevel) * 100);
-  const xpLevelPct = Math.round(getMinigameLevelXpMultiplier(careerLevel) * 100);
-  const streakPct = getCareerStreakBonusPct(streakDays);
-
   const finalizeRound = useCallback(() => {
     if (completedOnceRef.current) return;
     completedOnceRef.current = true;
@@ -2301,6 +2279,28 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
       onClose();
     }
   }, [finalizeRound, onClose]);
+
+  if (!isOpen) return null;
+
+  const meta = getGigMeta(gigId, petName, careerLevel);
+  const HeaderIcon = meta.Icon;
+  const roundMaxCoins = getQuickGigRoundMaxCoins(gigId, careerLevel, streakDays);
+  const estimatedCoins = computeQuickGigCoins(gigId, careerLevel, scoreCount, streakDays);
+  const finalCoins =
+    typeof hourlyRemainingCoins === 'number'
+      ? Math.min(estimatedCoins, Math.max(0, hourlyRemainingCoins))
+      : estimatedCoins;
+  const finalXp = computeQuickGigXp(gigId, careerLevel, scoreCount, streakDays);
+  const cappedByHourlyLimit = finalCoins < estimatedCoins;
+  const hitAnyCoinCap =
+    scoreCount > 0 &&
+    (estimatedCoins >= roundMaxCoins ||
+      (typeof hourlyRemainingCoins === 'number' &&
+        estimatedCoins >= Math.max(0, hourlyRemainingCoins)));
+
+  const payPct = Math.round(getTrackPayMultiplier(careerLevel) * 100);
+  const xpLevelPct = Math.round(getMinigameLevelXpMultiplier(careerLevel) * 100);
+  const streakPct = getCareerStreakBonusPct(streakDays);
 
   const handleFinishEarlyNow = () => {
     stateRef.current.paused = false;

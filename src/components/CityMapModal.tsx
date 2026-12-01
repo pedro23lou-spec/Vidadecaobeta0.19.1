@@ -382,14 +382,13 @@ function drawCityHouseOnCanvas(
   ctx: CanvasRenderingContext2D,
   house: CityHouse,
   opts: {
-    occupantCount: number;
     isSelectedTarget: boolean;
     isHovered: boolean;
     litWindows: boolean;
     timeSec: number;
   }
 ) {
-  const { occupantCount, isSelectedTarget, isHovered, litWindows, timeSec } = opts;
+  const { isSelectedTarget, isHovered, litWindows, timeSec } = opts;
   const isSouthRow = house.y > 500;
   const w = house.sizeVariant === 'mansao' ? 104 : house.sizeVariant === 'sobrado' ? 90 : 80;
   const h = house.sizeVariant === 'sobrado' || house.sizeVariant === 'mansao' ? 62 : 52;
@@ -499,20 +498,16 @@ function drawCityHouseOnCanvas(
     drawWin(halfW - 25, 4, 15, 15);
   }
 
-  // Front door (north row door at bottom, south row door on top porch or bottom facade with path)
+  // Front door
   ctx.fillStyle = house.trimColor;
-  if (isSouthRow) {
-    drawRoundedRectPath(ctx, -9, halfH - 25, 18, 25, 3);
-  } else {
-    drawRoundedRectPath(ctx, -9, halfH - 25, 18, 25, 3);
-  }
+  drawRoundedRectPath(ctx, -9, halfH - 25, 18, 25, 3);
   ctx.fill();
   ctx.fillStyle = '#FACC15';
   ctx.beginPath();
   ctx.arc(5, halfH - 12, 1.8, 0, Math.PI * 2);
   ctx.fill();
 
-  // House number plaque
+  // House number plaque (keep map clean without fantasy names or occupant counters)
   const badgeY = isSouthRow ? halfH + 14 : -halfH - 28;
   ctx.fillStyle = house.isPlayerHouse ? '#B45309' : '#2B2520';
   drawRoundedRectPath(ctx, -32, badgeY - 9, 64, 18, 6);
@@ -527,35 +522,20 @@ function drawCityHouseOnCanvas(
     badgeY + 0.5
   );
 
-  // Label below badge or under house
-  const labelText = house.isPlayerHouse
-    ? 'Sua Casa'
-    : house.label.length > 18
-      ? `${house.label.slice(0, 16)}…`
-      : house.label;
-  ctx.fillStyle = 'rgba(250, 247, 242, 0.94)';
-  ctx.strokeStyle = house.isPlayerHouse ? '#D97706' : '#DFD5C5';
-  ctx.lineWidth = 1.2;
-  const labelW = Math.max(72, labelText.length * 6.3 + 14);
-  const labelY = isSouthRow ? halfH + 34 : halfH + 16;
-  drawRoundedRectPath(ctx, -labelW / 2, labelY - 9, labelW, 18, 7);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = house.isPlayerHouse ? '#92400E' : '#2B2520';
-  ctx.font = 'bold 9.8px "Quicksand", "Nunito", sans-serif';
-  ctx.fillText(labelText, 0, labelY + 0.5);
-
-  // Occupant count pill on top right
-  if (!house.isPlayerHouse) {
-    ctx.fillStyle = occupantCount > 0 ? '#047857' : '#78716C';
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 1.5;
-    drawRoundedRectPath(ctx, halfW - 14, -halfH - 14, 28, 16, 8);
+  // Label only for the player's own house on the city map
+  if (house.isPlayerHouse) {
+    const labelText = 'Sua Casa';
+    ctx.fillStyle = 'rgba(250, 247, 242, 0.94)';
+    ctx.strokeStyle = '#D97706';
+    ctx.lineWidth = 1.2;
+    const labelW = Math.max(72, labelText.length * 6.3 + 14);
+    const labelY = isSouthRow ? halfH + 34 : halfH + 16;
+    drawRoundedRectPath(ctx, -labelW / 2, labelY - 9, labelW, 18, 7);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 9px "Quicksand", "Nunito", sans-serif';
-    ctx.fillText(`${occupantCount}/${house.maxCapacity}`, halfW, -halfH - 5.5);
+    ctx.fillStyle = '#92400E';
+    ctx.font = 'bold 9.8px "Quicksand", "Nunito", sans-serif';
+    ctx.fillText(labelText, 0, labelY + 0.5);
   }
 
   ctx.restore();
@@ -1000,16 +980,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
     [petAppearance, equippedAccessory]
   );
 
-  const houseOccupantMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of residents) {
-      if (r.futureHomeHouseId) {
-        map.set(r.futureHomeHouseId, (map.get(r.futureHomeHouseId) ?? 0) + 1);
-      }
-    }
-    return map;
-  }, [residents]);
-
   const propsRef = useRef({
     petName,
     avatarAppearance,
@@ -1018,7 +988,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
     timeOfDay,
     weather,
     walkingTarget,
-    houseOccupantMap,
     careerProgress,
     onGoHome,
     onPetMapPosChange,
@@ -1032,7 +1001,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
     timeOfDay,
     weather,
     walkingTarget,
-    houseOccupantMap,
     careerProgress,
     onGoHome,
     onPetMapPosChange,
@@ -1207,7 +1175,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
       }
       startWalkToAction({
         kind: 'house',
-        label: house.label,
+        label: `Casa ${house.number}`,
         doorX: house.doorX,
         doorY: house.doorY,
         house,
@@ -1396,10 +1364,11 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
       // 3. Render City Canvas
       const canvas = canvasRef.current;
       if (canvas) {
-        const rect = canvas.getBoundingClientRect();
+        const vw = canvas.clientWidth || canvas.getBoundingClientRect().width;
+        const vh = canvas.clientHeight || canvas.getBoundingClientRect().height;
         const dpr = window.devicePixelRatio || 1;
-        const targetW = Math.max(1, Math.round(rect.width * dpr));
-        const targetH = Math.max(1, Math.round(rect.height * dpr));
+        const targetW = Math.max(1, Math.round(vw * dpr));
+        const targetH = Math.max(1, Math.round(vh * dpr));
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
@@ -1407,8 +1376,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
 
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          const vw = rect.width;
-          const vh = rect.height;
           const cam = camRef.current;
           cam.zoom += (cam.targetZoom - cam.zoom) * Math.min(1, dt * 10);
 
@@ -1741,7 +1708,6 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
           for (const h of CITY_HOUSES) {
             const isHov = Boolean(hovered?.kind === 'house' && hovered.id === h.id);
             drawCityHouseOnCanvas(ctx, h, {
-              occupantCount: propsRef.current.houseOccupantMap.get(h.id) ?? 0,
               isSelectedTarget: false,
               isHovered: isHov,
               litWindows,
@@ -2220,12 +2186,15 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
         </div>
       </div>
 
-      {/* Neighbor House Card Overlay */}
+      {/* Neighbor House Arrival Menu (shown ONLY after pet arrives at the selected house) */}
       {selectedHouse && (() => {
         const houseOccupants = residents.filter(
           (r) => r.futureHomeHouseId === selectedHouse.id
         );
         const nowDate = new Date();
+        const atHomeNowCount = houseOccupants.filter(
+          (r) => getResidentParkStatus(r, nowDate) === 'at_home'
+        ).length;
         const houseInfo = households?.[selectedHouse.id];
         const bondType =
           houseInfo?.bondType ?? houseOccupants[0]?.householdBond?.bondType ?? null;
@@ -2266,13 +2235,15 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                         {selectedHouse.number}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-[#EFE8DC] text-[#5C5044] text-[10px] font-bold">
-                        {selectedHouse.sizeLabel} · Até {selectedHouse.maxCapacity}{' '}
-                        {selectedHouse.maxCapacity === 1 ? 'pet' : 'pets'}
+                        {selectedHouse.sizeLabel}
                       </span>
                     </div>
                     <h3 className="font-display font-bold text-base text-[#2B2520] mt-1">
                       {selectedHouse.label}
                     </h3>
+                    <p className="text-[11px] text-[#6C6054]">
+                      {petName} chegou em frente à residência.
+                    </p>
                   </div>
                 </div>
                 <button
@@ -2287,6 +2258,23 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
 
               <div className="overflow-y-auto space-y-3 pr-0.5">
                 <p className="text-xs text-[#5C5044] leading-relaxed">{selectedHouse.hint}</p>
+
+                <div className="rounded-2xl bg-white border border-[#E5DDD0] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-[#2B2520]">
+                    <Users className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <span>
+                      {atHomeNowCount === 0
+                        ? '0 pessoas em casa no momento'
+                        : atHomeNowCount === 1
+                          ? '1 pessoa em casa no momento'
+                          : `${atHomeNowCount} pessoas em casa no momento`}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#6C6054] tabular-nums shrink-0">
+                    {houseOccupants.length}/{selectedHouse.maxCapacity}{' '}
+                    {houseOccupants.length === 1 ? 'morador' : 'moradores'}
+                  </span>
+                </div>
 
                 {houseOccupants.length >= 2 && (
                   <div
