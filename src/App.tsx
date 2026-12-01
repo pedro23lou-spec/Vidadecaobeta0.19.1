@@ -2441,6 +2441,15 @@ export default function App() {
       }
     })()
   );
+  const resolveShiftCareerTrackId = (gigTitle: string): CareerHubId | null => {
+    if (activeCareerTrackRef.current) return activeCareerTrackRef.current;
+    for (const def of Object.values(CAREER_TRACK_DEFINITIONS)) {
+      if (def.shifts.some((s) => s.title === gigTitle)) {
+        return def.id;
+      }
+    }
+    return careerProgressRef.current.activeEmployment?.trackId ?? null;
+  };
   const [cafeteriaEventOpen, setCafeteriaEventOpen] = useState<boolean>(() =>
     isCafeteriaEventOpen(Date.now())
   );
@@ -4157,7 +4166,7 @@ export default function App() {
         if (pet.workEndTime && now >= pet.workEndTime) {
           const reward = pet.activeWorkReward > 0 ? pet.activeWorkReward : 65;
           const gigTitle = pet.activeWorkLabel || 'Turno na cidade';
-          const xpEarned = pet.activeWorkXp ?? 40;
+          const xpEarned = pet.activeWorkXp ?? 10;
           const shiftStartMs = pet.workStartTime ?? now;
           const shiftEndMs = pet.workEndTime ?? now;
           pet.state = 'WANDERING';
@@ -4182,7 +4191,7 @@ export default function App() {
           });
           soundFx.playCoin();
 
-          const finishedTrackId = activeCareerTrackRef.current;
+          const finishedTrackId = resolveShiftCareerTrackId(gigTitle);
           activeCareerTrackRef.current = null;
           try {
             localStorage.removeItem(STORAGE_KEYS.ACTIVE_CAREER_TRACK);
@@ -6463,13 +6472,13 @@ export default function App() {
             }
             completeWish('garden_care');
           },
-          onFinishWork: (rewardCoins, gigTitle, xpReward) => {
+          onFinishWork: (rewardCoins, gigTitle, xpReward, startedAtMs) => {
             const finishNowMs = Date.now();
             setPetCityLocation('home');
             petCityLocationRef.current = 'home';
             setCityMapPetPos({ x: CITY_HOUSES[0].doorX, y: CITY_HOUSES[0].doorY });
             const wp = petRef.current;
-            const shiftStartMs = wp.workStartTime ?? finishNowMs;
+            const shiftStartMs = startedAtMs ?? wp.workStartTime ?? finishNowMs;
             wp.secondsWithoutAttention = 0;
             lastDirectPetContactAtRef.current = finishNowMs;
             const spawn = getGateExitSpawn();
@@ -6485,7 +6494,7 @@ export default function App() {
               return next;
             });
             soundFx.playCoin();
-            const finishedTrackId = activeCareerTrackRef.current;
+            const finishedTrackId = resolveShiftCareerTrackId(gigTitle);
             activeCareerTrackRef.current = null;
             try {
               localStorage.removeItem(STORAGE_KEYS.ACTIVE_CAREER_TRACK);
@@ -13330,7 +13339,7 @@ export default function App() {
     petCityLocationRef.current = 'home';
     setCityMapPetPos({ x: CITY_HOUSES[0].doorX, y: CITY_HOUSES[0].doorY });
 
-    const abandonedTrackId = activeCareerTrackRef.current;
+    const abandonedTrackId = resolveShiftCareerTrackId(gigLabel);
 
     if (payout.coins > 0 || payout.xp > 0) {
       if (payout.coins > 0) {

@@ -200,7 +200,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
     emoji: '🛒',
     accentColor: '#15803D',
     description:
-      'Entrada livre no Nível 1. Suba de cargo completando turnos e praticando Culinária na cozinha de casa.',
+      'Entrada livre no Nível 1. Níveis 1 e 2 avançam apenas por experiência (XP); a partir do Nível 3 exige turnos e prática de Culinária.',
     levelTitles: [
       'Ajudante de Balcão',
       'Atendente de Caixa',
@@ -216,7 +216,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 2,
         durationSec: 120,
         rewardCoins: 65,
-        xpReward: 40,
+        xpReward: 9,
         energyCost: 18,
         mentalCost: 14,
         healthDelta: 0,
@@ -230,7 +230,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 4,
         durationSec: 240,
         rewardCoins: 140,
-        xpReward: 90,
+        xpReward: 14,
         energyCost: 34,
         mentalCost: 26,
         healthDelta: -1,
@@ -244,7 +244,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 6,
         durationSec: 360,
         rewardCoins: 230,
-        xpReward: 145,
+        xpReward: 19,
         energyCost: 50,
         mentalCost: 38,
         healthDelta: -2,
@@ -261,7 +261,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
     emoji: '🎸',
     accentColor: '#9333EA',
     description:
-      'Entrada livre no Nível 1. Para subir ao Nível 2 e 3+, domine os instrumentos comprados na loja!',
+      'Entrada livre no Nível 1. Níveis 1 e 2 avançam apenas por experiência (XP); a partir do Nível 3 exige domínio dos instrumentos da loja.',
     levelTitles: [
       'Afinador Aprendiz',
       'Músico Demonstrador',
@@ -277,7 +277,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 2,
         durationSec: 120,
         rewardCoins: 70,
-        xpReward: 45,
+        xpReward: 9,
         energyCost: 18,
         mentalCost: 14,
         healthDelta: 0,
@@ -291,7 +291,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 4,
         durationSec: 240,
         rewardCoins: 155,
-        xpReward: 95,
+        xpReward: 14,
         energyCost: 35,
         mentalCost: 28,
         healthDelta: 0,
@@ -305,7 +305,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 6,
         durationSec: 360,
         rewardCoins: 255,
-        xpReward: 160,
+        xpReward: 19,
         energyCost: 50,
         mentalCost: 38,
         healthDelta: -1,
@@ -322,7 +322,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
     emoji: '🏛️',
     accentColor: '#0284C7',
     description:
-      'Entrada livre no Nível 1. Promoções exigem concluir livros na estante de casa.',
+      'Entrada livre no Nível 1. Níveis 1 e 2 avançam apenas por experiência (XP); a partir do Nível 3 exige estante e livros concluídos em casa.',
     levelTitles: [
       'Estagiário de Protocolo',
       'Assistente Administrativo',
@@ -338,7 +338,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 2,
         durationSec: 120,
         rewardCoins: 72,
-        xpReward: 45,
+        xpReward: 9,
         energyCost: 18,
         mentalCost: 16,
         healthDelta: 0,
@@ -352,7 +352,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 4,
         durationSec: 240,
         rewardCoins: 158,
-        xpReward: 95,
+        xpReward: 14,
         energyCost: 35,
         mentalCost: 30,
         healthDelta: 0,
@@ -366,7 +366,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 6,
         durationSec: 360,
         rewardCoins: 260,
-        xpReward: 160,
+        xpReward: 19,
         energyCost: 52,
         mentalCost: 42,
         healthDelta: -2,
@@ -383,7 +383,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
     emoji: '🔬',
     accentColor: '#0D9488',
     description:
-      'Entrada livre no Nível 1. Promoções exigem ter o Mini Laboratório de Pesquisa em casa e concluir pesquisas científicas.',
+      'Entrada livre no Nível 1. Níveis 1 e 2 avançam apenas por experiência (XP); a partir do Nível 3 exige Mini Laboratório em casa e pesquisas científicas.',
     levelTitles: [
       'Auxiliar de Bancada',
       'Pesquisador Júnior',
@@ -399,7 +399,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 2,
         durationSec: 120,
         rewardCoins: 75,
-        xpReward: 48,
+        xpReward: 10,
         energyCost: 20,
         mentalCost: 18,
         healthDelta: 0,
@@ -413,7 +413,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 4,
         durationSec: 240,
         rewardCoins: 165,
-        xpReward: 100,
+        xpReward: 15,
         energyCost: 36,
         mentalCost: 32,
         healthDelta: -1,
@@ -427,7 +427,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 6,
         durationSec: 360,
         rewardCoins: 275,
-        xpReward: 170,
+        xpReward: 20,
         energyCost: 52,
         mentalCost: 45,
         healthDelta: -2,
@@ -444,7 +444,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
     emoji: '💻',
     accentColor: '#4F46E5',
     description:
-      'Entrada livre no Nível 1. Promoções exigem ter um PC em casa e desenvolver apps/projetos tech.',
+      'Entrada livre no Nível 1. Níveis 1 e 2 avançam apenas por experiência (XP); a partir do Nível 3 exige Computador em casa e projetos tech.',
     levelTitles: [
       'Suporte Tech Nível 1',
       'Desenvolvedor de Apps',
@@ -460,7 +460,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 2,
         durationSec: 120,
         rewardCoins: 76,
-        xpReward: 48,
+        xpReward: 10,
         energyCost: 18,
         mentalCost: 20,
         healthDelta: 0,
@@ -474,7 +474,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 4,
         durationSec: 240,
         rewardCoins: 168,
-        xpReward: 102,
+        xpReward: 15,
         energyCost: 34,
         mentalCost: 34,
         healthDelta: -1,
@@ -488,7 +488,7 @@ export const CAREER_TRACK_DEFINITIONS: Record<CareerHubId, CareerTrackDefinition
         shiftHours: 6,
         durationSec: 360,
         rewardCoins: 280,
-        xpReward: 175,
+        xpReward: 20,
         energyCost: 48,
         mentalCost: 46,
         healthDelta: -2,
@@ -1027,93 +1027,81 @@ export function evaluateCareerTrack(
       });
     }
 
-    if (trackId === 'loja_instrumentos') {
-      if (nextLevel === 2) {
+    if (currentLevel >= 3) {
+      if (trackId === 'loja_instrumentos') {
+        if (nextLevel === 4) {
+          requirementsForNext.push({
+            id: 'inst_4',
+            label: '1 instrumento no Nível 3+',
+            currentText: `${countInstAtLeast(3)}/1 (Máx Nv.${Math.max(...instLevels)})`,
+            met: countInstAtLeast(3) >= 1,
+          });
+        } else {
+          requirementsForNext.push({
+            id: 'inst_5',
+            label: '2 instrumentos no Nível 4+',
+            currentText: `${countInstAtLeast(4)}/2`,
+            met: countInstAtLeast(4) >= 2,
+          });
+        }
+      } else if (trackId === 'prefeitura') {
+        const neededBooks = nextLevel === 4 ? 2 : 5;
         requirementsForNext.push({
-          id: 'inst_2',
-          label: '1 instrumento no Nível 3+',
-          currentText: `${countInstAtLeast(3)}/1 (Máx Nv.${Math.max(...instLevels)})`,
-          met: countInstAtLeast(3) >= 1,
+          id: 'shelf',
+          label: 'Estante de Livros em casa',
+          currentText: ctx.hasBookshelf ? 'Possui' : 'Falta comprar',
+          met: ctx.hasBookshelf,
         });
-      } else if (nextLevel === 3) {
         requirementsForNext.push({
-          id: 'inst_3a',
-          label: '2 instrumentos no Nível 3+',
-          currentText: `${countInstAtLeast(3)}/2`,
-          met: countInstAtLeast(3) >= 2,
+          id: 'books',
+          label: `Concluir ${neededBooks} livro(s) na estante`,
+          currentText: `${completedBooks}/${neededBooks} concluídos`,
+          met: completedBooks >= neededBooks,
+        });
+      } else if (trackId === 'laboratorio_ciencia') {
+        const neededResearch = nextLevel === 4 ? 3 : 7;
+        requirementsForNext.push({
+          id: 'mini_lab',
+          label: 'Mini Laboratório de Pesquisa em casa',
+          currentText: ctx.hasMiniLab ? 'Possui' : 'Compre na Loja',
+          met: ctx.hasMiniLab,
         });
         requirementsForNext.push({
-          id: 'inst_3b',
-          label: '1 instrumento no Nível 4+',
-          currentText: `${countInstAtLeast(4)}/1`,
-          met: countInstAtLeast(4) >= 1,
+          id: 'science_research',
+          label: `Realizar ${neededResearch} pesquisas científicas`,
+          currentText: `${ctx.careerProgress.scienceResearchCount}/${neededResearch}`,
+          met: ctx.careerProgress.scienceResearchCount >= neededResearch,
         });
-      } else {
-        const reqMaster = nextLevel === 4 ? 2 : 3;
+      } else if (trackId === 'laboratorio_tech') {
+        const neededProjects = nextLevel === 4 ? 3 : 7;
         requirementsForNext.push({
-          id: `inst_${nextLevel}`,
-          label: `${reqMaster} instrumento(s) no Nível 4+`,
-          currentText: `${countInstAtLeast(4)}/${reqMaster}`,
-          met: countInstAtLeast(4) >= reqMaster,
+          id: 'pc',
+          label: 'Computador em casa',
+          currentText: ctx.hasComputer ? 'Possui' : 'Compre na Loja',
+          met: ctx.hasComputer,
+        });
+        requirementsForNext.push({
+          id: 'tech_projects',
+          label: `Desenvolver ${neededProjects} app(s) / projeto(s) tech`,
+          currentText: `${ctx.careerProgress.techProjectCount}/${neededProjects}`,
+          met: ctx.careerProgress.techProjectCount >= neededProjects,
+        });
+      } else if (trackId === 'mercado') {
+        const neededShifts = nextLevel === 4 ? 4 : 8;
+        const neededCook = nextLevel === 4 ? 2 : 4;
+        requirementsForNext.push({
+          id: 'mercado_shifts',
+          label: `Turnos no Mercadinho (${neededShifts})`,
+          currentText: `${state.shiftsCompleted}/${neededShifts}`,
+          met: state.shiftsCompleted >= neededShifts,
+        });
+        requirementsForNext.push({
+          id: 'cooking_skill',
+          label: `Habilidade Culinária Nv.${neededCook}+`,
+          currentText: `Nv.${cookingLevel}/${neededCook}`,
+          met: cookingLevel >= neededCook,
         });
       }
-    } else if (trackId === 'prefeitura') {
-      const neededBooks = nextLevel === 2 ? 2 : nextLevel === 3 ? 5 : nextLevel === 4 ? 7 : 9;
-      requirementsForNext.push({
-        id: 'shelf',
-        label: 'Estante de Livros em casa',
-        currentText: ctx.hasBookshelf ? 'Possui' : 'Falta comprar',
-        met: ctx.hasBookshelf,
-      });
-      requirementsForNext.push({
-        id: 'books',
-        label: `Concluir ${neededBooks} livro(s) na estante`,
-        currentText: `${completedBooks}/${neededBooks} concluídos`,
-        met: completedBooks >= neededBooks,
-      });
-    } else if (trackId === 'laboratorio_ciencia') {
-      const neededResearch = nextLevel === 2 ? 2 : nextLevel === 3 ? 5 : nextLevel === 4 ? 8 : 12;
-      requirementsForNext.push({
-        id: 'mini_lab',
-        label: 'Mini Laboratório de Pesquisa em casa',
-        currentText: ctx.hasMiniLab ? 'Possui' : 'Compre na Loja',
-        met: ctx.hasMiniLab,
-      });
-      requirementsForNext.push({
-        id: 'science_research',
-        label: `Realizar ${neededResearch} pesquisas científicas`,
-        currentText: `${ctx.careerProgress.scienceResearchCount}/${neededResearch}`,
-        met: ctx.careerProgress.scienceResearchCount >= neededResearch,
-      });
-    } else if (trackId === 'laboratorio_tech') {
-      const neededProjects = nextLevel === 2 ? 2 : nextLevel === 3 ? 5 : nextLevel === 4 ? 8 : 12;
-      requirementsForNext.push({
-        id: 'pc',
-        label: 'Computador em casa',
-        currentText: ctx.hasComputer ? 'Possui' : 'Compre na Loja',
-        met: ctx.hasComputer,
-      });
-      requirementsForNext.push({
-        id: 'tech_projects',
-        label: `Desenvolver ${neededProjects} app(s) / projeto(s) tech`,
-        currentText: `${ctx.careerProgress.techProjectCount}/${neededProjects}`,
-        met: ctx.careerProgress.techProjectCount >= neededProjects,
-      });
-    } else if (trackId === 'mercado') {
-      const neededShifts = nextLevel === 2 ? 2 : nextLevel === 3 ? 4 : nextLevel === 4 ? 7 : 10;
-      const neededCook = nextLevel === 2 ? 2 : nextLevel === 3 ? 3 : nextLevel === 4 ? 4 : 5;
-      requirementsForNext.push({
-        id: 'mercado_shifts',
-        label: `Turnos no Mercadinho (${neededShifts})`,
-        currentText: `${state.shiftsCompleted}/${neededShifts}`,
-        met: state.shiftsCompleted >= neededShifts,
-      });
-      requirementsForNext.push({
-        id: 'cooking_skill',
-        label: `Habilidade Culinária Nv.${neededCook}+`,
-        currentText: `Nv.${cookingLevel}/${neededCook}`,
-        met: cookingLevel >= neededCook,
-      });
     }
   }
 

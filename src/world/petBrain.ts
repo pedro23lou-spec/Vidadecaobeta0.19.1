@@ -117,7 +117,12 @@ export interface PetTickCallbacks {
   onConsumeFood: (furnitureId: string) => void;
   onExtremeFridgeRaid?: (furnitureId: string | null) => void;
   onHarvestPlot: (plotId: string, seed: SeedType) => void;
-  onFinishWork: (rewardCoins: number, gigTitle: string, xpReward: number) => void;
+  onFinishWork: (
+    rewardCoins: number,
+    gigTitle: string,
+    xpReward: number,
+    shiftStartMs?: number
+  ) => void;
   onFinishBath?: (bathType: FurnitureType, stats: BathVariationStats) => void;
   onFinishToilet?: () => void;
   onPlayBathWater?: (mode: 'shower' | 'tub') => void;
@@ -692,7 +697,8 @@ export function stepPetSimulation(
     if (remainingMs <= 0) {
       const reward = pet.activeWorkReward || 65;
       const label = pet.activeWorkLabel || 'Turno na cidade';
-      const xpReward = pet.activeWorkXp ?? 40;
+      const xpReward = pet.activeWorkXp ?? 10;
+      const shiftStartMs = pet.workStartTime;
       pet.x = WORK_GATE.approachX;
       pet.y = WORK_GATE.approachY;
       pet.state = 'WANDERING';
@@ -706,7 +712,7 @@ export function stepPetSimulation(
       pet.workCooldown = 25;
       pet.stateTimer = 1.5;
       setBubble(pet, `Voltei! Ganhei +${reward} moedas!`, 'speech', 5.0);
-      callbacks.onFinishWork(reward, label, xpReward);
+      callbacks.onFinishWork(reward, label, xpReward, shiftStartMs);
     }
     return;
   }

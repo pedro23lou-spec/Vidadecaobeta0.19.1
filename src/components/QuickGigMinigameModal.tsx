@@ -108,14 +108,11 @@ export function computeQuickGigXp(
   streakDays: number = 0
 ): number {
   if (gigId === 'ice_cream_shop') return 12;
-  const baseXp =
-    gigId === 'lab_ciencia_gig' || gigId === 'lab_tech_gig'
-      ? 16
-      : gigId === 'musica_gig' || gigId === 'prefeitura_gig'
-        ? 15
-        : 14;
-  const perfBonus = Math.min(6, Math.floor(scoreCount / 2));
-  return getScaledMinigameXp(baseXp + perfBonus, careerLevel, streakDays);
+  const baseStart =
+    gigId === 'lab_ciencia_gig' || gigId === 'lab_tech_gig' ? 5 : 4;
+  const perfBonus = scoreCount >= 6 ? 2 : scoreCount >= 3 ? 1 : 0;
+  const baseXp = Math.min(6, baseStart + perfBonus);
+  return getScaledMinigameXp(baseXp, careerLevel, streakDays);
 }
 
 // ---------------------------------------------------------------------------
@@ -185,9 +182,9 @@ interface MusicVipOrder {
 }
 
 function createMusicVipOrder(level: 1 | 2 | 3 | 4 | 5): MusicVipOrder {
-  const len = level >= 5 ? 4 : 3;
+  const len = level >= 5 ? 5 : 4;
   const sequence = Array.from({ length: len }, () => Math.floor(Math.random() * 4));
-  const maxPatience = level >= 5 ? 5.2 : 6.2;
+  const maxPatience = level >= 5 ? 4.4 : 5.0;
   return {
     genre: MUSIC_GENRES[Math.floor(Math.random() * MUSIC_GENRES.length)],
     sequence,
@@ -229,18 +226,18 @@ function createMercadoShelfItem(): MercadoItem {
 }
 
 function createMercadoBasket(level: 1 | 2 | 3 | 4 | 5): number[] {
-  const len = level >= 3 ? 4 : 3;
+  const len = level >= 3 ? 5 : 4;
   return Array.from({ length: len }, () => Math.floor(Math.random() * 4));
 }
 
 function createMercadoChangeOrder(level: 1 | 2 | 3 | 4 | 5): MercadoChangeOrder {
   const billPool = level >= 5 ? [20, 50, 100] : [20, 50];
   const paid = billPool[Math.floor(Math.random() * billPool.length)];
-  const minTotal = paid >= 100 ? 52 : paid >= 50 ? 22 : 6;
+  const minTotal = paid >= 100 ? 41 : paid >= 50 ? 17 : 6;
   const total = minTotal + Math.floor(Math.random() * (paid - minTotal - 2));
   const correctChange = paid - total;
   const opts = new Set<number>([correctChange]);
-  const offsets = level >= 5 ? [-2, -1, 1, 2, 4, -3] : [-5, -2, 2, 5, 3, -4];
+  const offsets = level >= 5 ? [-10, -2, -1, 1, 2, 10] : [-3, -2, -1, 1, 2, 3];
   while (opts.size < 4) {
     const delta = offsets[Math.floor(Math.random() * offsets.length)];
     const candidate = Math.max(1, correctChange + delta);
@@ -312,7 +309,7 @@ function createPrefeituraAuditDoc(level: 1 | 2 | 3 | 4 | 5): PrefeituraAuditDoc 
     if (fault === 0) hasSignature = false;
     else if (fault === 1) validDate = false;
     else hasSeal = false;
-    isUrgent = level >= 3 && Math.random() < 0.45; // deceptive urgent stamp on invalid doc!
+    isUrgent = level >= 3 && Math.random() < 0.55; // deceptive urgent stamp on invalid doc!
   } else if (roll < 0.68) {
     isUrgent = true;
     expectedAction = 2;
@@ -357,8 +354,11 @@ const MOLECULE_TARGETS: Array<{
   { formula: 'CO₂', name: 'Dióxido de Carbono', counts: [0, 1, 2, 0], minLevel: 4 },
   { formula: 'NH₃', name: 'Amônia Sintética', counts: [3, 0, 0, 1], minLevel: 4 },
   { formula: 'CH₄', name: 'Metano Base', counts: [4, 1, 0, 0], minLevel: 4 },
+  { formula: 'NO₂', name: 'Dióxido Nitroso', counts: [0, 0, 2, 1], minLevel: 4 },
+  { formula: 'C₂H₆', name: 'Etano Puro', counts: [6, 2, 0, 0], minLevel: 4 },
   { formula: 'CH₂O', name: 'Composto Bio-A', counts: [2, 1, 1, 0], minLevel: 5 },
   { formula: 'C₂H₂O', name: 'Catalisador X', counts: [2, 2, 1, 0], minLevel: 5 },
+  { formula: 'CH₃NO', name: 'Formamida Lab', counts: [3, 1, 1, 1], minLevel: 5 },
 ];
 
 interface ScienceSynthesisTask {
@@ -370,7 +370,7 @@ interface ScienceSynthesisTask {
 }
 
 function createScienceSynthesis(level: 1 | 2 | 3 | 4 | 5): ScienceSynthesisTask {
-  const len = level >= 3 ? 3 : 2;
+  const len = level >= 3 ? 4 : 3;
   return {
     reagents: Array.from({ length: len }, () => Math.floor(Math.random() * 3)),
     step: 0,
@@ -400,11 +400,12 @@ const TECH_CODE_SNIPPETS: Array<{
   display: string;
   minLevel: number;
 }> = [
-  { title: 'Corrigir Loop UI', keys: ['A', 'S', 'D', 'F'], display: 'if (pet.ready) sync()', minLevel: 2 },
-  { title: 'Patch de Rede', keys: ['S', 'D', 'F', 'A'], display: 'await auth.verify()', minLevel: 2 },
-  { title: 'Limpar Cache', keys: ['D', 'A', 'F', 'S'], display: 'cache.purge(stale)', minLevel: 2 },
-  { title: 'Hotfix Produção', keys: ['F', 'D', 'S', 'A', 'F'], display: 'deploy.rollbackSafe()', minLevel: 3 },
-  { title: 'Criptografia API', keys: ['A', 'F', 'S', 'D', 'A'], display: 'token.sign(sha256)', minLevel: 3 },
+  { title: 'Corrigir Loop UI', keys: ['A', 'S', 'D', 'F', 'A'], display: 'if (pet.ready) sync()', minLevel: 2 },
+  { title: 'Patch de Rede', keys: ['S', 'D', 'F', 'A', 'D'], display: 'await auth.verify()', minLevel: 2 },
+  { title: 'Limpar Cache', keys: ['D', 'A', 'F', 'S', 'F'], display: 'cache.purge(stale)', minLevel: 2 },
+  { title: 'Hotfix Produção', keys: ['F', 'D', 'S', 'A', 'F', 'S'], display: 'deploy.rollbackSafe()', minLevel: 3 },
+  { title: 'Criptografia API', keys: ['A', 'F', 'S', 'D', 'A', 'F'], display: 'token.sign(sha256)', minLevel: 3 },
+  { title: 'Cluster Failover', keys: ['D', 'F', 'A', 'S', 'D', 'A'], display: 'node.failover(primary)', minLevel: 3 },
 ];
 
 interface TechPacket {
@@ -414,9 +415,10 @@ interface TechPacket {
   progress: number;
 }
 
-function createTechPacket(): TechPacket {
+function createTechPacket(level: 1 | 2 | 3 | 4 | 5 = 4): TechPacket {
   const roll = Math.random();
-  if (roll < 0.3) {
+  const attackChance = level >= 5 ? 0.38 : 0.3;
+  if (roll < attackChance) {
     return {
       label: '⚠️ Ataque DDoS!',
       targetIdx: 3,
@@ -630,6 +632,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
   const [capPromptOpen, setCapPromptOpen] = useState(false);
   const [capPromptDismissed, setCapPromptDismissed] = useState(false);
   const capPromptDismissedRef = useRef(false);
+  const completedOnceRef = useRef(false);
 
   // React mirrors for interactive buttons below canvas
   const [iceOrder, setIceOrder] = useState<[0 | 1 | 2 | 3, 0 | 1 | 2 | 3, 0 | 1 | 2 | 3]>(() =>
@@ -662,7 +665,31 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
   const [techAlertRack, setTechAlertRack] = useState(0);
   const [techSnippet, setTechSnippet] = useState(() => pickTechSnippet(careerLevel));
   const [techCodeStep, setTechCodeStep] = useState(0);
-  const [techPacket, setTechPacket] = useState<TechPacket>(() => createTechPacket());
+  const [techPacket, setTechPacket] = useState<TechPacket>(() => createTechPacket(careerLevel));
+
+  const getTaskMaxTime = (id: AnyQuickGigId, lvl: 1 | 2 | 3 | 4 | 5): number => {
+    if (id === 'mercado_gig') {
+      if (lvl === 1) return 3.6;
+      if (lvl <= 3) return 0;
+      return lvl >= 5 ? 4.6 : 5.8;
+    }
+    if (id === 'prefeitura_gig') {
+      if (lvl === 1) return 3.8;
+      if (lvl <= 3) return lvl === 3 ? 4.2 : 5.2;
+      return lvl >= 5 ? 3.4 : 4.4;
+    }
+    if (id === 'lab_ciencia_gig') {
+      if (lvl === 1) return 3.6;
+      if (lvl <= 3) return 0;
+      return lvl >= 5 ? 5.0 : 6.2;
+    }
+    if (id === 'lab_tech_gig') {
+      if (lvl === 1) return 3.5;
+      if (lvl <= 3) return lvl === 3 ? 4.4 : 5.2;
+      return 0;
+    }
+    return 0;
+  };
 
   const stateRef = useRef({
     phase: 'tutorial' as 'tutorial' | 'playing' | 'done',
@@ -671,6 +698,8 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
     careerLevel,
     timeLeft: durationSec,
     scoreCount: 0,
+    taskTimer: 0,
+    taskMaxTime: 0,
     particles: [] as StampParticle[],
 
     // Ice cream
@@ -708,12 +737,13 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
     techAlertKind: TECH_SERVER_ALERTS[0],
     techSnippet: pickTechSnippet(careerLevel),
     techCodeStep: 0,
-    techPacket: createTechPacket(),
+    techPacket: createTechPacket(careerLevel),
   });
 
   const resetRoundState = useCallback(
     (nextPhase: 'tutorial' | 'playing') => {
       const dur = getRoundDuration(gigId);
+      const initTaskMax = getTaskMaxTime(gigId, careerLevel);
       const initIce = createIceCreamOrder();
       const initVip = createMusicVipOrder(careerLevel);
       const initMercItem = createMercadoShelfItem();
@@ -729,9 +759,10 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
       const initMol = createMoleculeChallenge(careerLevel);
       const initRack = Math.floor(Math.random() * 4);
       const initSnip = pickTechSnippet(careerLevel);
-      const initPacket = createTechPacket();
+      const initPacket = createTechPacket(careerLevel);
 
       capPromptDismissedRef.current = false;
+      completedOnceRef.current = false;
       stateRef.current = {
         phase: nextPhase,
         paused: false,
@@ -739,6 +770,8 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         careerLevel,
         timeLeft: dur,
         scoreCount: 0,
+        taskTimer: initTaskMax,
+        taskMaxTime: initTaskMax,
         particles: [],
         iceOrder: initIce,
         iceStep: 0,
@@ -853,7 +886,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
   const handleMusicTune = useCallback(() => {
     const st = stateRef.current;
     if (st.phase !== 'playing' || st.paused || st.gigId !== 'musica_gig' || st.careerLevel !== 1) return;
-    const inSweetSpot = Math.abs(st.tunerNeedle) <= 0.26;
+    const inSweetSpot = Math.abs(st.tunerNeedle) <= 0.20;
     if (inSweetSpot) {
       const str = MUSIC_STRINGS[st.tunerStringIdx];
       soundFx.playSimonNote(str.freq, false);
@@ -898,7 +931,8 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         }
       } else {
         soundFx.playInstrumentNote('guitar', 1, laneIdx, false);
-        st.musicVip = { ...st.musicVip, patience: Math.max(0.3, st.musicVip.patience - 1.1) };
+        const penalty = st.careerLevel >= 5 ? 1.5 : 1.3;
+        st.musicVip = { ...st.musicVip, patience: Math.max(0.2, st.musicVip.patience - penalty) };
         setMusicVip(st.musicVip);
         pushParticle('Nota errada!', '#DC2626', CANVAS_W / 2, 92);
       }
@@ -907,12 +941,13 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
 
     if (st.careerLevel >= 2) {
       const hitY = 205;
+      const hitWindow = st.careerLevel === 3 ? 26 : 28;
       let bestNote: FallingNote | null = null;
       let bestDist = Infinity;
       for (const n of st.musicNotes) {
         if (n.hit || n.lane !== laneIdx) continue;
         const d = Math.abs(n.y - hitY);
-        if (d <= 34 && d < bestDist) {
+        if (d <= hitWindow && d < bestDist) {
           bestDist = d;
           bestNote = n;
         }
@@ -941,13 +976,14 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         setScoreCount(st.scoreCount);
         soundFx.playCoin();
         pushParticle('✓ Reposto!', '#15803D', CANVAS_W / 2, 86);
-        const next = createMercadoShelfItem();
-        st.mercadoItem = next;
-        setMercadoItem(next);
       } else {
         soundFx.playCookMiss();
         pushParticle('Prateleira errada!', '#DC2626', CANVAS_W / 2, 96);
       }
+      const next = createMercadoShelfItem();
+      st.mercadoItem = next;
+      st.taskTimer = st.taskMaxTime;
+      setMercadoItem(next);
       return;
     }
 
@@ -973,7 +1009,9 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         }
       } else {
         soundFx.playCookMiss();
-        pushParticle(`Escaneie ${MERCADO_CATEGORIES[expected].emoji} primeiro!`, '#DC2626', CANVAS_W / 2, 110);
+        st.mercadoBasketStep = 0;
+        setMercadoBasketStep(0);
+        pushParticle('Ordem errada! Cesta reiniciada', '#DC2626', CANVAS_W / 2, 110);
       }
       return;
     }
@@ -985,13 +1023,14 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
       setScoreCount(st.scoreCount);
       soundFx.playCoin();
       pushParticle(`🪙 Troco ${pickedVal}🪙 exato!`, '#15803D', CANVAS_W / 2, 82);
-      const nextCh = createMercadoChangeOrder(st.careerLevel);
-      st.mercadoChange = nextCh;
-      setMercadoChange(nextCh);
     } else {
       soundFx.playCookMiss();
-      pushParticle('Troco errado!', '#DC2626', CANVAS_W / 2, 95);
+      pushParticle('Troco errado! Próximo cliente', '#DC2626', CANVAS_W / 2, 95);
     }
+    const nextCh = createMercadoChangeOrder(st.careerLevel);
+    st.mercadoChange = nextCh;
+    st.taskTimer = st.taskMaxTime;
+    setMercadoChange(nextCh);
   }, []);
 
   // --- 3. Prefeitura handler ---
@@ -1005,14 +1044,15 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         setScoreCount(st.scoreCount);
         soundFx.playCoin();
         pushParticle('📌 Carimbado!', '#0284C7', CANVAS_W / 2, 84);
-        const next =
-          PREFEITURA_STAMP_DOCS[Math.floor(Math.random() * PREFEITURA_STAMP_DOCS.length)];
-        st.prefStampDoc = next;
-        setPrefStampDoc(next);
       } else {
         soundFx.playCookMiss();
         pushParticle('Pasta errada!', '#DC2626', CANVAS_W / 2, 96);
       }
+      const next =
+        PREFEITURA_STAMP_DOCS[Math.floor(Math.random() * PREFEITURA_STAMP_DOCS.length)];
+      st.prefStampDoc = next;
+      st.taskTimer = st.taskMaxTime;
+      setPrefStampDoc(next);
       return;
     }
 
@@ -1023,19 +1063,20 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         setScoreCount(st.scoreCount);
         soundFx.playCoin();
         pushParticle('🏛️ Processo despachado!', '#0284C7', CANVAS_W / 2, 76);
-        const nextAudit = createPrefeituraAuditDoc(st.careerLevel);
-        st.prefAuditDoc = nextAudit;
-        setPrefAuditDoc(nextAudit);
       } else {
         soundFx.playCookMiss();
         const hint =
           st.prefAuditDoc.expectedAction === 1
-            ? 'Falta item! Devolver!'
+            ? 'Faltava item! Era Devolver!'
             : st.prefAuditDoc.expectedAction === 2
-              ? 'É Urgente e válido!'
-              : 'Tudo válido! Aprovar!';
+              ? 'Era Urgente válido!'
+              : 'Estava válido! Era Aprovar!';
         pushParticle(hint, '#DC2626', CANVAS_W / 2, 94);
       }
+      const nextAudit = createPrefeituraAuditDoc(st.careerLevel);
+      st.prefAuditDoc = nextAudit;
+      st.taskTimer = st.taskMaxTime;
+      setPrefAuditDoc(nextAudit);
       return;
     }
 
@@ -1045,13 +1086,14 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
       setScoreCount(st.scoreCount);
       soundFx.playCoin();
       pushParticle('🚨 Crise atendida!', '#0284C7', CANVAS_W / 2, 82);
-      const nextC = PREFEITURA_CRISES[Math.floor(Math.random() * PREFEITURA_CRISES.length)];
-      st.prefCrisis = nextC;
-      setPrefCrisis(nextC);
     } else {
       soundFx.playCookMiss();
       pushParticle('Secretaria errada!', '#DC2626', CANVAS_W / 2, 96);
     }
+    const nextC = PREFEITURA_CRISES[Math.floor(Math.random() * PREFEITURA_CRISES.length)];
+    st.prefCrisis = nextC;
+    st.taskTimer = st.taskMaxTime;
+    setPrefCrisis(nextC);
   }, []);
 
   // --- 4. Ciencia handler ---
@@ -1065,13 +1107,14 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         setScoreCount(st.scoreCount);
         soundFx.playWater();
         pushParticle('🧪 Amostra pura!', '#0D9488', CANVAS_W / 2, 82);
-        const nextT = Math.floor(Math.random() * 4);
-        st.sciSampleTarget = nextT;
-        setSciSampleTarget(nextT);
       } else {
         soundFx.playCookMiss();
-        pushParticle('Reagente errado!', '#DC2626', CANVAS_W / 2, 96);
+        pushParticle('Contaminou! Nova amostra', '#DC2626', CANVAS_W / 2, 96);
       }
+      const nextT = Math.floor(Math.random() * 4);
+      st.sciSampleTarget = nextT;
+      st.taskTimer = st.taskMaxTime;
+      setSciSampleTarget(nextT);
       return;
     }
 
@@ -1094,12 +1137,13 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
           soundFx.playCookMiss();
           st.sciSynthesis = { ...syn, step: 0 };
           setSciSynthesis(st.sciSynthesis);
-          pushParticle(`Reagente errado! Ordem reiniciada`, '#DC2626', CANVAS_W / 2, 96);
+          pushParticle('Reagente errado! Ordem reiniciada', '#DC2626', CANVAS_W / 2, 96);
         }
       } else {
         // Thermal stabilization (choiceIdx 3 or Space)
         if (choiceIdx !== 3) return;
-        if (Math.abs(syn.tempNeedle) <= 0.3) {
+        const safeHalf = st.careerLevel === 3 ? 0.20 : 0.24;
+        if (Math.abs(syn.tempNeedle) <= safeHalf) {
           st.scoreCount += 1;
           setScoreCount(st.scoreCount);
           soundFx.playCoin();
@@ -1135,6 +1179,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
       pushParticle(`🧬 ${mol.target.formula} sintetizada!`, '#059669', CANVAS_W / 2, 76);
       const nextMol = createMoleculeChallenge(st.careerLevel);
       st.sciMolecule = nextMol;
+      st.taskTimer = st.taskMaxTime;
       setSciMolecule(nextMol);
     } else {
       soundFx.playPlace();
@@ -1154,14 +1199,15 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         setScoreCount(st.scoreCount);
         soundFx.playCoin();
         pushParticle(`⚡ SRV-${choiceIdx + 1} OK!`, '#10B981', CANVAS_W / 2, 82);
-        const nextR = Math.floor(Math.random() * 4);
-        st.techAlertRack = nextR;
-        st.techAlertKind = TECH_SERVER_ALERTS[Math.floor(Math.random() * TECH_SERVER_ALERTS.length)];
-        setTechAlertRack(nextR);
       } else {
         soundFx.playCookMiss();
-        pushParticle(`Alerta está no SRV-${st.techAlertRack + 1}!`, '#F87171', CANVAS_W / 2, 96);
+        pushParticle('Rack errado! Novo alerta', '#F87171', CANVAS_W / 2, 96);
       }
+      const nextR = Math.floor(Math.random() * 4);
+      st.techAlertRack = nextR;
+      st.techAlertKind = TECH_SERVER_ALERTS[Math.floor(Math.random() * TECH_SERVER_ALERTS.length)];
+      st.taskTimer = st.taskMaxTime;
+      setTechAlertRack(nextR);
       return;
     }
 
@@ -1176,18 +1222,18 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
           CANVAS_W / 2,
           76
         );
-        const nextP = createTechPacket();
-        st.techPacket = nextP;
-        setTechPacket(nextP);
       } else {
         soundFx.playCookMiss();
         pushParticle(
-          st.techPacket.isAttack ? 'Use 🛡️ Bloquear (4)!' : 'Rota errada!',
+          st.techPacket.isAttack ? 'DDoS passou!' : 'Rota errada!',
           '#F87171',
           CANVAS_W / 2,
           96
         );
       }
+      const nextP = createTechPacket(st.careerLevel);
+      st.techPacket = nextP;
+      setTechPacket(nextP);
     }
   }, []);
 
@@ -1213,6 +1259,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
         const nextSnip = pickTechSnippet(st.careerLevel, st.techSnippet.display);
         st.techSnippet = nextSnip;
         st.techCodeStep = 0;
+        st.taskTimer = st.taskMaxTime;
         setTechSnippet(nextSnip);
         setTechCodeStep(0);
       } else {
@@ -1327,7 +1374,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
 
         // Music Lv.1 tuner sweep
         if (st.gigId === 'musica_gig' && st.careerLevel === 1) {
-          st.tunerNeedle += st.tunerDir * dt * 1.9;
+          st.tunerNeedle += st.tunerDir * dt * 2.35;
           if (st.tunerNeedle >= 1) {
             st.tunerNeedle = 1;
             st.tunerDir = -1;
@@ -1343,17 +1390,21 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
           if (st.musicSpawnTimer <= 0) {
             const lane = Math.floor(Math.random() * 4) as 0 | 1 | 2 | 3;
             st.musicNotes.push({ id: st.musicNextNoteId++, lane, y: 24, hit: false });
-            if (st.careerLevel === 3 && Math.random() < 0.25) {
+            if (st.careerLevel === 3 && Math.random() < 0.32) {
               const lane2 = ((lane + 2) % 4) as 0 | 1 | 2 | 3;
               st.musicNotes.push({ id: st.musicNextNoteId++, lane: lane2, y: 24, hit: false });
             }
-            st.musicSpawnTimer = st.careerLevel === 3 ? 0.62 : 0.78;
+            st.musicSpawnTimer = st.careerLevel === 3 ? 0.54 : 0.66;
           }
-          const speed = st.careerLevel === 3 ? 132 : 108;
+          const speed = st.careerLevel === 3 ? 165 : 135;
           for (const n of st.musicNotes) {
             n.y += speed * dt;
+            if (!n.hit && n.y > 234) {
+              n.hit = true;
+              pushParticle('Perdeu!', '#F87171', 95 + n.lane * 90, 212);
+            }
           }
-          st.musicNotes = st.musicNotes.filter((n) => !n.hit && n.y <= CANVAS_H + 10);
+          st.musicNotes = st.musicNotes.filter((n) => !n.hit && n.y <= 236);
         }
 
         // Music Lv.4-5 VIP patience
@@ -1375,7 +1426,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
           st.careerLevel <= 3 &&
           st.sciSynthesis.phase === 'thermal'
         ) {
-          const speed = st.careerLevel === 3 ? 2.2 : 1.75;
+          const speed = st.careerLevel === 3 ? 2.65 : 2.15;
           st.sciSynthesis.tempNeedle += st.sciSynthesis.tempDir * dt * speed;
           if (st.sciSynthesis.tempNeedle >= 1) {
             st.sciSynthesis.tempNeedle = 1;
@@ -1388,14 +1439,80 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
 
         // Tech Lv.4-5 packet travel
         if (st.gigId === 'lab_tech_gig' && st.careerLevel >= 4) {
-          const packetSpeed = st.careerLevel >= 5 ? 0.42 : 0.32;
+          const packetSpeed = st.careerLevel >= 5 ? 0.58 : 0.44;
           st.techPacket.progress += dt * packetSpeed;
           if (st.techPacket.progress >= 1) {
             soundFx.playCookMiss();
             pushParticle('Pacote expirou!', '#F87171', CANVAS_W / 2, 90);
-            const nextP = createTechPacket();
+            const nextP = createTechPacket(st.careerLevel);
             st.techPacket = nextP;
             setTechPacket(nextP);
+          }
+        }
+
+        // Per-task countdown timers for timed tiers
+        if (st.taskMaxTime > 0) {
+          st.taskTimer -= dt;
+          if (st.taskTimer <= 0) {
+            st.taskTimer = st.taskMaxTime;
+            soundFx.playCookMiss();
+            if (st.gigId === 'mercado_gig') {
+              if (st.careerLevel === 1) {
+                pushParticle('Passou da esteira!', '#DC2626', CANVAS_W / 2, 86);
+                const next = createMercadoShelfItem();
+                st.mercadoItem = next;
+                setMercadoItem(next);
+              } else if (st.careerLevel >= 4) {
+                pushParticle('Cliente desistiu!', '#DC2626', CANVAS_W / 2, 82);
+                const nextCh = createMercadoChangeOrder(st.careerLevel);
+                st.mercadoChange = nextCh;
+                setMercadoChange(nextCh);
+              }
+            } else if (st.gigId === 'prefeitura_gig') {
+              pushParticle('Prazo vencido!', '#DC2626', CANVAS_W / 2, 84);
+              if (st.careerLevel === 1) {
+                const next =
+                  PREFEITURA_STAMP_DOCS[Math.floor(Math.random() * PREFEITURA_STAMP_DOCS.length)];
+                st.prefStampDoc = next;
+                setPrefStampDoc(next);
+              } else if (st.careerLevel <= 3) {
+                const nextAudit = createPrefeituraAuditDoc(st.careerLevel);
+                st.prefAuditDoc = nextAudit;
+                setPrefAuditDoc(nextAudit);
+              } else {
+                const nextC = PREFEITURA_CRISES[Math.floor(Math.random() * PREFEITURA_CRISES.length)];
+                st.prefCrisis = nextC;
+                setPrefCrisis(nextC);
+              }
+            } else if (st.gigId === 'lab_ciencia_gig') {
+              if (st.careerLevel === 1) {
+                pushParticle('Amostra evaporou!', '#DC2626', CANVAS_W / 2, 84);
+                const nextT = Math.floor(Math.random() * 4);
+                st.sciSampleTarget = nextT;
+                setSciSampleTarget(nextT);
+              } else if (st.careerLevel >= 4) {
+                pushParticle('Reação instável!', '#DC2626', CANVAS_W / 2, 82);
+                const nextMol = createMoleculeChallenge(st.careerLevel);
+                st.sciMolecule = nextMol;
+                setSciMolecule(nextMol);
+              }
+            } else if (st.gigId === 'lab_tech_gig') {
+              if (st.careerLevel === 1) {
+                pushParticle('Servidor caiu!', '#F87171', CANVAS_W / 2, 84);
+                const nextR = Math.floor(Math.random() * 4);
+                st.techAlertRack = nextR;
+                st.techAlertKind =
+                  TECH_SERVER_ALERTS[Math.floor(Math.random() * TECH_SERVER_ALERTS.length)];
+                setTechAlertRack(nextR);
+              } else if (st.careerLevel <= 3) {
+                pushParticle('Build expirou!', '#F87171', CANVAS_W / 2, 84);
+                const nextSnip = pickTechSnippet(st.careerLevel, st.techSnippet.display);
+                st.techSnippet = nextSnip;
+                st.techCodeStep = 0;
+                setTechSnippet(nextSnip);
+                setTechCodeStep(0);
+              }
+            }
           }
         }
 
@@ -1561,7 +1678,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
               ctx.roundRect(barX, barY, barW, 30, 10);
               ctx.fill();
               // Green sweet spot in center
-              const sweetW = barW * 0.26;
+              const sweetW = barW * 0.20;
               ctx.fillStyle = '#10B981';
               ctx.fillRect(CANVAS_W / 2 - sweetW / 2, barY + 3, sweetW, 24);
               // Needle
@@ -1944,7 +2061,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
               ctx.beginPath();
               ctx.roundRect(gx, gy, gw, 24, 8);
               ctx.fill();
-              const safeW = gw * 0.3;
+              const safeW = gw * (st.careerLevel === 3 ? 0.20 : 0.24);
               ctx.fillStyle = '#14B8A6';
               ctx.fillRect((92 + CANVAS_W - 32) / 2 - safeW / 2, gy + 2, safeW, 20);
               const nx = (92 + CANVAS_W - 32) / 2 + syn.tempNeedle * (gw / 2 - 8);
@@ -2081,6 +2198,15 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
             }
           }
 
+          // Task countdown bar on top edge for timed minigame tiers
+          if (st.taskMaxTime > 0 && st.phase === 'playing') {
+            const pct = Math.max(0, Math.min(1, st.taskTimer / st.taskMaxTime));
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+            ctx.fillRect(16, 8, CANVAS_W - 32, 5);
+            ctx.fillStyle = pct > 0.35 ? '#F59E0B' : '#EF4444';
+            ctx.fillRect(16, 8, (CANVAS_W - 32) * pct, 5);
+          }
+
           // Pet helper corner
           ctx.save();
           drawPetCharacter({
@@ -2149,6 +2275,32 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
   const payPct = Math.round(getTrackPayMultiplier(careerLevel) * 100);
   const xpLevelPct = Math.round(getMinigameLevelXpMultiplier(careerLevel) * 100);
   const streakPct = getCareerStreakBonusPct(streakDays);
+
+  const finalizeRound = useCallback(() => {
+    if (completedOnceRef.current) return;
+    completedOnceRef.current = true;
+    const st = stateRef.current;
+    const est = computeQuickGigCoins(st.gigId, st.careerLevel, st.scoreCount, streakDays);
+    const coinsEarned =
+      typeof hourlyRemainingCoins === 'number'
+        ? Math.min(est, Math.max(0, hourlyRemainingCoins))
+        : est;
+    const xpEarned = computeQuickGigXp(st.gigId, st.careerLevel, st.scoreCount, streakDays);
+    onComplete({
+      gigId: st.gigId,
+      scoreCount: st.scoreCount,
+      coinsEarned,
+      xpEarned,
+    });
+  }, [hourlyRemainingCoins, onComplete, streakDays]);
+
+  const handleRequestClose = useCallback(() => {
+    if (stateRef.current.phase === 'done') {
+      finalizeRound();
+    } else {
+      onClose();
+    }
+  }, [finalizeRound, onClose]);
 
   const handleFinishEarlyNow = () => {
     stateRef.current.paused = false;
@@ -2238,7 +2390,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
       aria-modal="true"
       aria-label={meta.title}
       onClick={(e) => {
-        if (e.target === e.currentTarget && phase !== 'playing') guard(onClose)();
+        if (e.target === e.currentTarget && phase !== 'playing') guard(handleRequestClose)();
       }}
     >
       <div className="w-full max-w-lg bg-[#FAF7F2] border border-[#DFD5C5] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
@@ -2255,7 +2407,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
           {phase !== 'playing' && (
             <button
               type="button"
-              onClick={guard(onClose)}
+              onClick={guard(handleRequestClose)}
               aria-label="Fechar minigame"
               className="p-2 rounded-xl text-[#6C6054] hover:text-[#2B2520] hover:bg-[#E5DDD0]/60 cursor-pointer shrink-0"
             >
@@ -2409,48 +2561,31 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
 
               {phase === 'playing' && gigId === 'musica_gig' && careerLevel >= 4 && (
                 <div className="grid grid-cols-4 gap-2">
-                  {MUSIC_VIP_PARTS.map((part) => {
-                    const isTarget = musicVip.sequence[musicVip.step] === part.idx;
-                    return (
-                      <button
-                        key={part.idx}
-                        type="button"
-                        onClick={() => handleMusicLane(part.idx as 0 | 1 | 2 | 3)}
-                        className={`py-2.5 px-1.5 rounded-xl font-bold text-[11px] border transition-all cursor-pointer active:scale-95 min-h-[44px] ${
-                          isTarget
-                            ? 'bg-purple-700 text-white border-purple-900 shadow-sm'
-                            : 'bg-white text-[#2B2520] border-[#DFD5C5] hover:bg-purple-50'
-                        }`}
-                      >
-                        {part.emoji} {part.key}. {part.label}
-                      </button>
-                    );
-                  })}
+                  {MUSIC_VIP_PARTS.map((part) => (
+                    <button
+                      key={part.idx}
+                      type="button"
+                      onClick={() => handleMusicLane(part.idx as 0 | 1 | 2 | 3)}
+                      className="py-2.5 px-1.5 rounded-xl font-bold text-[11px] border transition-all cursor-pointer active:scale-95 min-h-[44px] bg-white text-[#2B2520] border-[#DFD5C5] hover:bg-purple-50"
+                    >
+                      {part.emoji} {part.key}. {part.label}
+                    </button>
+                  ))}
                 </div>
               )}
 
               {phase === 'playing' && gigId === 'mercado_gig' && careerLevel <= 3 && (
                 <div className="grid grid-cols-4 gap-2">
-                  {MERCADO_CATEGORIES.map((cat) => {
-                    const isTarget =
-                      careerLevel === 1
-                        ? mercadoItem.categoryIdx === cat.idx
-                        : mercadoBasket[mercadoBasketStep] === cat.idx;
-                    return (
-                      <button
-                        key={cat.idx}
-                        type="button"
-                        onClick={() => handleMercadoAction(cat.idx as 0 | 1 | 2 | 3)}
-                        className={`py-2.5 px-1.5 rounded-xl font-bold text-[11px] border transition-all cursor-pointer active:scale-95 min-h-[44px] ${
-                          isTarget && careerLevel === 1
-                            ? 'bg-emerald-700 text-white border-emerald-800'
-                            : 'bg-white text-[#2B2520] border-[#DFD5C5] hover:bg-emerald-50'
-                        }`}
-                      >
-                        {cat.emoji} {cat.key}. {cat.label}
-                      </button>
-                    );
-                  })}
+                  {MERCADO_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.idx}
+                      type="button"
+                      onClick={() => handleMercadoAction(cat.idx as 0 | 1 | 2 | 3)}
+                      className="py-2.5 px-1.5 rounded-xl font-bold text-[11px] border transition-all cursor-pointer active:scale-95 min-h-[44px] bg-white text-[#2B2520] border-[#DFD5C5] hover:bg-emerald-50"
+                    >
+                      {cat.emoji} {cat.key}. {cat.label}
+                    </button>
+                  ))}
                 </div>
               )}
 
@@ -2522,11 +2657,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
                       key={rg.idx}
                       type="button"
                       onClick={() => handleScienceAction(rg.idx as 0 | 1 | 2 | 3)}
-                      className={`py-2.5 px-1.5 rounded-xl font-bold text-[11px] border active:scale-95 cursor-pointer min-h-[44px] ${
-                        sciSampleTarget === rg.idx
-                          ? 'bg-teal-700 text-white border-teal-800'
-                          : 'bg-white text-[#2B2520] border-[#DFD5C5] hover:bg-teal-50'
-                      }`}
+                      className="py-2.5 px-1.5 rounded-xl font-bold text-[11px] border active:scale-95 cursor-pointer min-h-[44px] bg-white text-[#2B2520] border-[#DFD5C5] hover:bg-teal-50"
                     >
                       {rg.emoji} {rg.key}. {rg.label}
                     </button>
@@ -2572,20 +2703,15 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
               {phase === 'playing' && gigId === 'lab_ciencia_gig' && careerLevel >= 4 && (
                 <div className="grid grid-cols-4 gap-2">
                   {ATOM_DEFS.map((atom) => {
-                    const needed = sciMolecule.target.counts[atom.idx];
                     const cur = sciMolecule.current[atom.idx];
                     return (
                       <button
                         key={atom.idx}
                         type="button"
                         onClick={() => handleScienceAction(atom.idx as 0 | 1 | 2 | 3)}
-                        className={`py-2.5 px-1.5 rounded-xl font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] ${
-                          cur < needed
-                            ? 'bg-teal-700 text-white border-teal-900 hover:bg-teal-800'
-                            : 'bg-white text-[#2B2520] border-[#DFD5C5] hover:bg-teal-50'
-                        }`}
+                        className="py-2.5 px-1.5 rounded-xl font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] bg-white text-[#2B2520] border-[#DFD5C5] hover:bg-teal-50"
                       >
-                        {atom.key}. [{atom.symbol}] ({cur}/{needed})
+                        {atom.key}. [{atom.symbol}] ({cur})
                       </button>
                     );
                   })}
@@ -2599,11 +2725,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
                       key={idx}
                       type="button"
                       onClick={() => handleTechRackOrPacket(idx as 0 | 1 | 2 | 3)}
-                      className={`py-2.5 px-2 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] ${
-                        techAlertRack === idx
-                          ? 'bg-rose-600 text-white border-rose-700'
-                          : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
-                      }`}
+                      className="py-2.5 px-2 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700"
                     >
                       {idx + 1}. SRV-{idx + 1}
                     </button>
@@ -2617,23 +2739,16 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
                 careerLevel <= 3 && (
                   <div className="space-y-1.5">
                     <div className="grid grid-cols-4 gap-2">
-                      {(['A', 'S', 'D', 'F'] as const).map((k) => {
-                        const isTarget = techSnippet.keys[techCodeStep] === k;
-                        return (
-                          <button
-                            key={k}
-                            type="button"
-                            onClick={() => handleTechCodeKey(k)}
-                            className={`py-2.5 rounded-xl font-mono font-bold text-sm border transition-all cursor-pointer active:scale-95 min-h-[44px] ${
-                              isTarget
-                                ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
-                                : 'bg-slate-800 text-slate-100 border-slate-700 hover:bg-slate-700'
-                            }`}
-                          >
-                            {k}
-                          </button>
-                        );
-                      })}
+                      {(['A', 'S', 'D', 'F'] as const).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => handleTechCodeKey(k)}
+                          className="py-2.5 rounded-xl font-mono font-bold text-sm border transition-all cursor-pointer active:scale-95 min-h-[44px] bg-slate-800 text-slate-100 border-slate-700 hover:bg-slate-700"
+                        >
+                          {k}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -2643,44 +2758,28 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleTechRackOrPacket(0)}
-                    className={`py-2.5 px-1.5 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] ${
-                      techPacket.targetIdx === 0
-                        ? 'bg-indigo-600 text-white border-indigo-800'
-                        : 'bg-slate-800 text-slate-100 border-slate-700'
-                    }`}
+                    className="py-2.5 px-1.5 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] bg-slate-800 text-slate-100 border-slate-700 hover:bg-indigo-700"
                   >
                     1. Auth
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTechRackOrPacket(1)}
-                    className={`py-2.5 px-1.5 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] ${
-                      techPacket.targetIdx === 1
-                        ? 'bg-indigo-600 text-white border-indigo-800'
-                        : 'bg-slate-800 text-slate-100 border-slate-700'
-                    }`}
+                    className="py-2.5 px-1.5 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] bg-slate-800 text-slate-100 border-slate-700 hover:bg-indigo-700"
                   >
                     2. API
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTechRackOrPacket(2)}
-                    className={`py-2.5 px-1.5 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] ${
-                      techPacket.targetIdx === 2
-                        ? 'bg-indigo-600 text-white border-indigo-800'
-                        : 'bg-slate-800 text-slate-100 border-slate-700'
-                    }`}
+                    className="py-2.5 px-1.5 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] bg-slate-800 text-slate-100 border-slate-700 hover:bg-indigo-700"
                   >
                     3. DB
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTechRackOrPacket(3)}
-                    className={`py-2.5 px-1.5 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] ${
-                      techPacket.targetIdx === 3
-                        ? 'bg-rose-600 text-white border-rose-800'
-                        : 'bg-slate-800 text-slate-100 border-slate-700'
-                    }`}
+                    className="py-2.5 px-1.5 rounded-xl font-mono font-bold text-xs border active:scale-95 cursor-pointer min-h-[44px] bg-rose-700 text-white border-rose-800 hover:bg-rose-800"
                   >
                     4. 🛡️ Bloq.
                   </button>
@@ -2733,14 +2832,7 @@ export const QuickGigMinigameModal: React.FC<QuickGigMinigameModalProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={guard(() =>
-                      onComplete({
-                        gigId,
-                        scoreCount,
-                        coinsEarned: finalCoins,
-                        xpEarned: finalXp,
-                      })
-                    )}
+                    onClick={guard(finalizeRound)}
                     className="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 transition-colors cursor-pointer"
                   >
                     Receber +{finalCoins} moedas e +{finalXp} XP

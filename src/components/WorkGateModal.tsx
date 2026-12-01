@@ -689,27 +689,35 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                       </li>
                     ))}
                   </ul>
-                  {onOpenShopForRequirement && !selectedTrackEval.canPromote && (
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={guard(() => {
-                          if (selectedTrackDef.id === 'loja_instrumentos') {
-                            onOpenShopForRequirement('loja_instrumentos', 'instruments');
-                          } else if (selectedTrackDef.id === 'prefeitura') {
-                            onOpenShopForRequirement('loja_moveis', 'books');
-                          } else if (
-                            selectedTrackDef.id === 'laboratorio_ciencia' ||
-                            selectedTrackDef.id === 'laboratorio_tech'
-                          ) {
-                            onOpenShopForRequirement('loja_moveis', 'estudo_bancadas');
-                          }
-                        })}
-                        className="text-[11px] font-bold text-amber-800 hover:underline cursor-pointer"
-                      >
-                        🛒 Ver itens necessários na loja →
-                      </button>
-                    </div>
+                  {selectedTrackEval.currentLevel < 3 ? (
+                    <p className="text-[10.5px] text-[#6C6054] leading-snug">
+                      Nos Níveis 1 e 2 a promoção depende apenas do XP acumulado. Requisitos da área passam a valer a partir do Nível 3.
+                    </p>
+                  ) : (
+                    onOpenShopForRequirement &&
+                    !selectedTrackEval.canPromote &&
+                    selectedTrackDef.id !== 'mercado' && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={guard(() => {
+                            if (selectedTrackDef.id === 'loja_instrumentos') {
+                              onOpenShopForRequirement('loja_instrumentos', 'instruments');
+                            } else if (selectedTrackDef.id === 'prefeitura') {
+                              onOpenShopForRequirement('loja_moveis', 'books');
+                            } else if (
+                              selectedTrackDef.id === 'laboratorio_ciencia' ||
+                              selectedTrackDef.id === 'laboratorio_tech'
+                            ) {
+                              onOpenShopForRequirement('loja_moveis', 'estudo_bancadas');
+                            }
+                          })}
+                          className="text-[11px] font-bold text-amber-800 hover:underline cursor-pointer"
+                        >
+                          🛒 Ver itens necessários na loja →
+                        </button>
+                      </div>
+                    )
                   )}
                 </div>
               ) : (
@@ -1076,7 +1084,8 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                     itemLevel,
                     itemStreak
                   );
-                  const scaledXp = getScaledMinigameXp(item.baseXp, itemLevel, itemStreak);
+                  const scaledMinXp = getScaledMinigameXp(item.baseXp, itemLevel, itemStreak);
+                  const scaledMaxXp = getScaledMinigameXp(6, itemLevel, itemStreak);
                   const payPct = Math.round(getTrackPayMultiplier(itemLevel) * 100);
 
                   return (
@@ -1128,7 +1137,11 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                               : `+${scaledMinCoins}–${scaledMaxCoins}🪙`}
                           </span>
                           {' · '}
-                          <span className="font-bold text-emerald-700">+{scaledXp}+ XP Carreira</span>
+                          <span className="font-bold text-emerald-700">
+                            {scaledMinXp === scaledMaxXp
+                              ? `+${scaledMinXp} XP Carreira`
+                              : `+${scaledMinXp}–${scaledMaxXp} XP Carreira`}
+                          </span>
                           {' · '}
                           <span className="font-medium text-[#6C6054]">{item.bonusLabel}</span>
                         </p>
