@@ -1,4 +1,4 @@
-import type { QuickGigId } from '../types/game';
+import type { CareerHubId, QuickGigId } from '../types/game';
 
 export const QUICK_GIG_CHARGES_STORAGE_KEY = 'cantinho_quick_gig_charges_v1';
 export const MAX_QUICK_GIG_CHARGES = 3;
@@ -35,10 +35,13 @@ interface StoredQuickGigHourlyCap {
 
 export interface QuickGigDefinition {
   id: QuickGigId;
+  careerTrack: CareerHubId;
   emoji: string;
   title: string;
   subtitle: string;
-  coinsLabel: string;
+  baseMinCoins: number;
+  baseMaxCoins: number;
+  baseXp: number;
   bonusLabel: string;
   energyCost: number;
   requiresComputer: boolean;
@@ -46,34 +49,69 @@ export interface QuickGigDefinition {
 
 export const QUICK_GIG_ITEMS: QuickGigDefinition[] = [
   {
-    id: 'express_sort',
-    emoji: '📦',
-    title: 'Separador Express',
-    subtitle: 'Organize encomendas numeradas (1 → 2 → 3 → 4) no balcão em 15s.',
-    coinsLabel: '+15–25 moedas',
-    bonusLabel: '+10 XP Profissional · -5% Higiene · -6% Diversão',
+    id: 'mercado_gig',
+    careerTrack: 'mercado',
+    emoji: '🛒',
+    title: 'Expediente no Mercadinho',
+    subtitle: 'Nv.1 Reposição de prateleiras · Nv.2–3 Caixa & pedidos · Nv.4–5 Troco expresso VIP.',
+    baseMinCoins: 16,
+    baseMaxCoins: 26,
+    baseXp: 14,
+    bonusLabel: '+10 XP Culinária · +2 Trabalhador · -5% Higiene',
     energyCost: 10,
     requiresComputer: false,
   },
   {
-    id: 'neighborhood_clean',
-    emoji: '🧹',
-    title: 'Limpeza da Vizinhança',
-    subtitle: 'Varra folhas e manchas da calçada rápido antes do tempo acabar!',
-    coinsLabel: '+15–25 moedas',
-    bonusLabel: '+12 XP Mecânica · -10% Higiene · -8% Diversão',
+    id: 'musica_gig',
+    careerTrack: 'loja_instrumentos',
+    emoji: '🎸',
+    title: 'Prática na Loja de Música',
+    subtitle: 'Nv.1 Afinação de cordas · Nv.2–3 Melodia rítmica · Nv.4–5 Arranjos p/ clientes VIP.',
+    baseMinCoins: 17,
+    baseMaxCoins: 28,
+    baseXp: 15,
+    bonusLabel: '+10 XP Música · +2 Artístico · -4% Diversão',
     energyCost: 10,
     requiresComputer: false,
   },
   {
-    id: 'digital_freelance',
+    id: 'prefeitura_gig',
+    careerTrack: 'prefeitura',
+    emoji: '🏛️',
+    title: 'Balcão da Prefeitura',
+    subtitle: 'Nv.1 Carimbo & protocolo · Nv.2–3 Auditoria de selos · Nv.4–5 Despacho de crises.',
+    baseMinCoins: 17,
+    baseMaxCoins: 28,
+    baseXp: 15,
+    bonusLabel: '+2 Trabalhador · +1 Carinhoso · -4% Higiene',
+    energyCost: 10,
+    requiresComputer: false,
+  },
+  {
+    id: 'lab_ciencia_gig',
+    careerTrack: 'laboratorio_ciencia',
+    emoji: '🔬',
+    title: 'Bancada de Ciência',
+    subtitle: 'Nv.1 Pipetagem de amostras · Nv.2–3 Síntese térmica · Nv.4–5 Fórmula molecular.',
+    baseMinCoins: 18,
+    baseMaxCoins: 30,
+    baseXp: 16,
+    bonusLabel: '+10 XP Lógica · +2 Curioso · -5% Higiene',
+    energyCost: 10,
+    requiresComputer: false,
+  },
+  {
+    id: 'lab_tech_gig',
+    careerTrack: 'laboratorio_tech',
     emoji: '💻',
-    title: 'Freelance Digital',
-    subtitle: 'Corrija trechos de código em sequência no terminal em 15s.',
-    coinsLabel: '+30–40 moedas',
-    bonusLabel: '+12 XP Lógica · +3 Nerd · +14 XP Profissional · -6% Diversão',
+    title: 'Operação Tech & Código',
+    subtitle: 'Nv.1 Suporte a servidores · Nv.2–3 Debug no terminal · Nv.4–5 Defesa DDoS & Rede.',
+    baseMinCoins: 18,
+    baseMaxCoins: 30,
+    baseXp: 16,
+    bonusLabel: '+12 XP Lógica · +3 Nerd · -3% Higiene',
     energyCost: 10,
-    requiresComputer: true,
+    requiresComputer: false,
   },
 ];
 

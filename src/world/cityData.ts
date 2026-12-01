@@ -70,7 +70,7 @@ export const WORK_CONTEXT_META: Record<
     title: 'Mercadinho do Bairro',
     subtitle: 'Carreira Comercial · Turnos e experiência · Foco em Culinária & Carisma',
     recommendedShiftId: 'cafe',
-    recommendedQuickGigId: 'express_sort',
+    recommendedQuickGigId: 'mercado_gig',
     traitsLabel: 'Culinária & Turnos',
   },
   loja_instrumentos: {
@@ -78,7 +78,7 @@ export const WORK_CONTEXT_META: Record<
     title: 'Loja de Instrumentos & Música',
     subtitle: 'Carreira Musical · Exige domínio em instrumentos a partir do Nível 2',
     recommendedShiftId: 'cafe',
-    recommendedQuickGigId: 'express_sort',
+    recommendedQuickGigId: 'musica_gig',
     traitsLabel: 'Domínio Musical',
   },
   prefeitura: {
@@ -86,7 +86,7 @@ export const WORK_CONTEXT_META: Record<
     title: 'Prefeitura Municipal',
     subtitle: 'Carreira Administrativa · Exige livros concluídos na estante a partir do Nível 2',
     recommendedShiftId: 'delivery',
-    recommendedQuickGigId: 'neighborhood_clean',
+    recommendedQuickGigId: 'prefeitura_gig',
     traitsLabel: 'Livros & Organização',
   },
   laboratorio: {
@@ -94,7 +94,7 @@ export const WORK_CONTEXT_META: Record<
     title: 'Laboratório & Área Tech',
     subtitle: 'Duas trilhas: Ciência/Pesquisa (Mini Lab) ou Área Tech (PC & Apps)',
     recommendedShiftId: 'freelancer',
-    recommendedQuickGigId: 'digital_freelance',
+    recommendedQuickGigId: 'lab_ciencia_gig',
     traitsLabel: 'Ciência & Tech',
   },
 };
@@ -332,7 +332,7 @@ export const CITY_LANDMARKS: CityLandmark[] = [
     accentColor: '#16A34A',
     roofColor: '#15803D',
     facadeColor: '#F0FDF4',
-    quickGigId: 'express_sort',
+    quickGigId: 'mercado_gig',
     workContext: 'mercado',
   },
   {
@@ -390,6 +390,7 @@ export const CITY_LANDMARKS: CityLandmark[] = [
     accentColor: '#EA580C',
     roofColor: '#9A3412',
     facadeColor: '#FFF7ED',
+    quickGigId: 'musica_gig',
     workContext: 'loja_instrumentos',
   },
   {
@@ -405,7 +406,7 @@ export const CITY_LANDMARKS: CityLandmark[] = [
     accentColor: '#0284C7',
     roofColor: '#0369A1',
     facadeColor: '#F0F9FF',
-    quickGigId: 'neighborhood_clean',
+    quickGigId: 'prefeitura_gig',
     workContext: 'prefeitura',
   },
   {
@@ -421,7 +422,7 @@ export const CITY_LANDMARKS: CityLandmark[] = [
     accentColor: '#7C3AED',
     roofColor: '#5B21B6',
     facadeColor: '#F5F3FF',
-    quickGigId: 'digital_freelance',
+    quickGigId: 'lab_ciencia_gig',
     workContext: 'laboratorio',
   },
 ];

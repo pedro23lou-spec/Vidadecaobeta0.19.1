@@ -14,6 +14,7 @@ import type {
   InstrumentFamily,
   LaboratorioPathId,
   PetSkills,
+  QuickGigId,
   WorkGig,
 } from '../types/game';
 import { countCompletedBooks } from './booksAndAchievements';
@@ -531,6 +532,64 @@ const CAREER_TRACK_PAY_MULTIPLIERS: readonly [number, number, number, number, nu
 
 export const MAX_CAREER_STREAK_BONUS_PCT = 35;
 export const CAREER_STREAK_BONUS_PER_DAY_PCT = 5;
+export const DAILY_MINIGAMES_FOR_ATTENDANCE = 3;
+
+const MINIGAME_XP_LEVEL_MULTIPLIERS: readonly [number, number, number, number, number] = [
+  1.0,
+  1.15,
+  1.3,
+  1.45,
+  1.6,
+];
+
+export function getQuickGigIdForTrack(trackId: CareerHubId): QuickGigId {
+  switch (trackId) {
+    case 'mercado':
+      return 'mercado_gig';
+    case 'loja_instrumentos':
+      return 'musica_gig';
+    case 'prefeitura':
+      return 'prefeitura_gig';
+    case 'laboratorio_ciencia':
+      return 'lab_ciencia_gig';
+    case 'laboratorio_tech':
+      return 'lab_tech_gig';
+  }
+}
+
+export function getMinigameLevelXpMultiplier(level: 1 | 2 | 3 | 4 | 5): number {
+  return MINIGAME_XP_LEVEL_MULTIPLIERS[level - 1] ?? 1.0;
+}
+
+export function getScaledMinigameCoins(
+  baseCoins: number,
+  level: 1 | 2 | 3 | 4 | 5,
+  streakDays: number = 0
+): number {
+  return Math.round(
+    baseCoins * getTrackPayMultiplier(level) * getCareerStreakMultiplier(streakDays)
+  );
+}
+
+export function getScaledMinigameXp(
+  baseXp: number,
+  level: 1 | 2 | 3 | 4 | 5,
+  streakDays: number = 0
+): number {
+  return Math.round(
+    baseXp * getMinigameLevelXpMultiplier(level) * getCareerStreakMultiplier(streakDays)
+  );
+}
+
+export function getDailyCareerMinigameCount(
+  contract: ActiveCareerContract | null | undefined,
+  nowMs: number = Date.now()
+): number {
+  if (!contract) return 0;
+  const todayKey = getCareerLocalDayKey(nowMs);
+  if (contract.dailyMinigameDayKey !== todayKey) return 0;
+  return Math.max(0, Math.floor(contract.dailyMinigameCount ?? 0));
+}
 
 function isValidDayKey(val: unknown): val is string {
   return typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val);
@@ -828,6 +887,15 @@ export function sanitizeCareerProgress(raw: unknown): CareerProgressState {
       const lastAbsenceCheckDayKey = isValidDayKey(rawEmp.lastAbsenceCheckDayKey)
         ? rawEmp.lastAbsenceCheckDayKey
         : hiredDayKey;
+      const dailyMinigameDayKey = isValidDayKey(rawEmp.dailyMinigameDayKey)
+        ? rawEmp.dailyMinigameDayKey
+        : todayKey;
+      const dailyMinigameCount =
+        dailyMinigameDayKey === todayKey &&
+        typeof rawEmp.dailyMinigameCount === 'number' &&
+        Number.isFinite(rawEmp.dailyMinigameCount)
+          ? Math.max(0, Math.round(rawEmp.dailyMinigameCount))
+          : 0;
       activeEmployment = {
         trackId: rawEmp.trackId,
         establishmentId,
@@ -836,6 +904,8 @@ export function sanitizeCareerProgress(raw: unknown): CareerProgressState {
         attendedDayKeys,
         absenceDayKeys,
         lastAbsenceCheckDayKey,
+        dailyMinigameDayKey,
+        dailyMinigameCount,
       };
     }
   }
@@ -1153,6 +1223,8 @@ export function applyForCareerTrack(
       attendedDayKeys: [],
       absenceDayKeys: [],
       lastAbsenceCheckDayKey: todayKey,
+      dailyMinigameDayKey: todayKey,
+      dailyMinigameCount: 0,
     },
     lastDismissalNotice: null,
   };
@@ -1272,6 +1344,47 @@ export function recordCareerAttendance(
       ...contract,
       attendedDayKeys: mergedAttended,
     },
+  };
+}
+
+export function recordCareerMinigameCompletion(
+  state: CareerProgressState,
+  trackId: CareerHubId,
+  nowMs: number = Date.now()
+): {
+  state: CareerProgressState;
+  dailyMinigameCount: number;
+  attendanceJustMarked: boolean;
+} {
+  const contract = state.activeEmployment;
+  if (!contract || contract.trackId !== trackId) {
+    return { state, dailyMinigameCount: 0, attendanceJustMarked: false };
+  }
+
+  const todayKey = getCareerLocalDayKey(nowMs);
+  const prevCount = getDailyCareerMinigameCount(contract, nowMs);
+  const nextCount = prevCount + 1;
+  const wasAttendedToday = contract.attendedDayKeys.includes(todayKey);
+
+  let nextState: CareerProgressState = {
+    ...state,
+    activeEmployment: {
+      ...contract,
+      dailyMinigameDayKey: todayKey,
+      dailyMinigameCount: nextCount,
+    },
+  };
+
+  let attendanceJustMarked = false;
+  if (nextCount >= DAILY_MINIGAMES_FOR_ATTENDANCE && !wasAttendedToday) {
+    nextState = recordCareerAttendance(nextState, trackId, [todayKey]);
+    attendanceJustMarked = true;
+  }
+
+  return {
+    state: nextState,
+    dailyMinigameCount: nextCount,
+    attendanceJustMarked,
   };
 }
 

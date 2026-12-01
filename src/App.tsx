@@ -237,18 +237,21 @@ import {
   clearCareerDismissalNotice,
   createInitialCafeteriaAttendants,
   createInitialCareerProgress,
+  DAILY_MINIGAMES_FOR_ATTENDANCE,
   evaluateCareerDailyCycle,
   evaluateCareerTrack,
   getCareerAttendanceStreak,
   getCareerLocalDayKey,
   getCareerStreakMultiplier,
   getInstrumentMasteryLevel,
+  getQuickGigIdForTrack,
   getTrackPayMultiplier,
   INSTRUMENT_FAMILY_LABELS,
   isCafeteriaEventOpen,
   loadStoredCareerProgress,
   persistCareerProgress,
   recordCareerAttendance,
+  recordCareerMinigameCompletion,
   resignFromActiveCareer,
   sanitizeCareerProgress,
 } from './services/careers';
@@ -2295,7 +2298,7 @@ export default function App() {
   const [quickGigHourlyCap, setQuickGigHourlyCap] = useState<QuickGigHourlyCapState>(() =>
     readQuickGigHourlyCap()
   );
-  const [activeQuickGigId, setActiveQuickGigId] = useState<AnyQuickGigId>('express_sort');
+  const [activeQuickGigId, setActiveQuickGigId] = useState<AnyQuickGigId>('mercado_gig');
   const activeIceCreamGigVendorRef = useRef<string | null>(null);
   const indoorPotCooldownRef = useRef<Record<string, number>>({});
   const secretFenceClicksRef = useRef<{ count: number; lastClickAt: number }>({
@@ -12851,30 +12854,16 @@ export default function App() {
       );
       return;
     }
-    const allowedGigId = WORK_CONTEXT_META[activeContract.establishmentId].recommendedQuickGigId;
+    const allowedGigId = getQuickGigIdForTrack(activeContract.trackId);
     if (gigId !== allowedGigId) {
       soundFx.playStartle();
       addFloatingNotice(
         pet.x,
         pet.y - 30,
-        '🔒 Bicos rápidos só ficam disponíveis no emprego contratado!',
+        '🔒 Minigames só ficam disponíveis na carreira contratada!',
         '#D97706'
       );
       return;
-    }
-
-    if (gigId === 'digital_freelance') {
-      const ownsPc = furnitureRef.current.some((f) => isComputerFurniture(f.type));
-      if (!ownsPc) {
-        soundFx.playStartle();
-        addFloatingNotice(
-          pet.x,
-          pet.y - 30,
-          '💻 Compre um Computador (130🪙) na Loja!',
-          '#D97706'
-        );
-        return;
-      }
     }
 
     if (pet.energy < 10) {
@@ -13011,15 +13000,10 @@ export default function App() {
       return;
     }
 
+    const nowMs = Date.now();
     const activeContract = careerProgressRef.current.activeEmployment;
-    const streakMult = activeContract
-      ? getCareerStreakMultiplier(getCareerAttendanceStreak(activeContract, Date.now()))
-      : 1;
-    const streakBoostedCoins =
-      boostedCoinsEarned > 0 ? Math.round(boostedCoinsEarned * streakMult) : 0;
-    const streakBoostedXp = xpEarned > 0 ? Math.round(xpEarned * streakMult) : 0;
 
-    const capRes = recordQuickGigHourlyCoins(streakBoostedCoins, Date.now());
+    const capRes = recordQuickGigHourlyCoins(boostedCoinsEarned, nowMs);
     setQuickGigHourlyCap({
       coinsEarned: capRes.coinsEarned,
       capCoins: capRes.capCoins,
@@ -13038,100 +13022,252 @@ export default function App() {
     } else {
       soundFx.playPlace();
     }
-    const promo = awardWorkXpAndCheckPromotion(streakBoostedXp, true);
+
     applyTraitGain(pet, 'trabalhador', 2);
     incrementPersonalityCounter(pet, 'workAndChores', 1);
     pet.secondsWithoutAttention = 0;
     pet.happyEyesTimer = Math.max(pet.happyEyesTimer, 2.2);
 
+    let promotedInTrack = false;
+    let effectiveCareerLevel = (pet.careerLevel ?? 1) as 1 | 2 | 3 | 4 | 5;
+    let dailyMinigameCount = 0;
+    let attendanceJustMarked = false;
+
+    if (activeContract) {
+      const contractTrackId = activeContract.trackId;
+      const trackDef = CAREER_TRACK_DEFINITIONS[contractTrackId];
+      const baseState = careerProgressRef.current;
+      const prevTrack = baseState.tracks[contractTrackId];
+
+      let nextState: CareerProgressState = {
+        ...baseState,
+        tracks: {
+          ...baseState.tracks,
+          [contractTrackId]: {
+            ...prevTrack,
+            xp: prevTrack.xp + xpEarned,
+          },
+        },
+        techProjectCount:
+          gigId === 'lab_tech_gig' ? baseState.techProjectCount + 1 : baseState.techProjectCount,
+      };
+
+      const minigameRes = recordCareerMinigameCompletion(nextState, contractTrackId, nowMs);
+      nextState = minigameRes.state;
+      dailyMinigameCount = minigameRes.dailyMinigameCount;
+      attendanceJustMarked = minigameRes.attendanceJustMarked;
+
+      const evalRes = evaluateCareerTrack(contractTrackId, {
+        careerProgress: nextState,
+        bookProgress: bookProgressRef.current,
+        skills: sanitizePetSkills(pet.skills),
+        hasComputer: furnitureRef.current.some((f) => isComputerFurniture(f.type)),
+        hasMiniLab: furnitureRef.current.some((f) => isMiniLabFurniture(f.type)),
+        hasBookshelf: furnitureRef.current.some((f) => isBookshelfFurniture(f.type)),
+        totalWorkShifts: pet.workCount ?? 0,
+      });
+
+      if (evalRes.canPromote && evalRes.nextLevel && evalRes.nextRoleTitle) {
+        promotedInTrack = true;
+        const nextLevel = evalRes.nextLevel;
+        const nextTitle = evalRes.nextRoleTitle;
+        effectiveCareerLevel = nextLevel;
+        nextState = {
+          ...nextState,
+          tracks: {
+            ...nextState.tracks,
+            [contractTrackId]: {
+              ...nextState.tracks[contractTrackId],
+              level: nextLevel,
+            },
+          },
+        };
+        pet.careerLevel = Math.max(pet.careerLevel ?? 1, nextLevel) as 1 | 2 | 3 | 4 | 5;
+        soundFx.playPromotion();
+        pet.happyEyesTimer = Math.max(pet.happyEyesTimer, 3.0);
+        pet.bubbleText = `🚀 Fui promovido para ${nextTitle} (Nível ${nextLevel})!`;
+        pet.bubbleKind = 'speech';
+        pet.bubbleTimer = 5.0;
+        lastSpokenBubbleRef.current = pet.bubbleText;
+        setCareerCelebrationBanner({
+          kind: 'promoted',
+          trackId: contractTrackId,
+          venueTitle: trackDef.venueTitle,
+          trackLabel: trackDef.trackLabel,
+          roleTitle: nextTitle,
+          level: nextLevel,
+          emoji: trackDef.emoji,
+          accentColor: trackDef.accentColor,
+          payMultiplier: getTrackPayMultiplier(nextLevel),
+          message: `${pet.name} arrasou nas entregas de ${trackDef.trackLabel} e foi promovido(a) para ${nextTitle} (Nível ${nextLevel})!`,
+        });
+        recordPetMemoryFact({
+          category: 'career',
+          text: `Promoção automática para ${nextTitle} (Nível ${nextLevel}) em ${trackDef.trackLabel}!`,
+          tags: [contractTrackId, `nivel_${nextLevel}`],
+        });
+      }
+
+      careerProgressRef.current = nextState;
+      setCareerProgress(nextState);
+    } else {
+      const promo = awardWorkXpAndCheckPromotion(xpEarned, true);
+      promotedInTrack = promo.promoted;
+      effectiveCareerLevel = promo.level;
+    }
+
     const coinLabel = capRes.capped
       ? `+${awardedCoins}🪙 (teto ${capRes.capCoins}/h)`
       : `+${awardedCoins}🪙`;
-    const careerXpLabel = streakBoostedXp > 0 ? ` · +${streakBoostedXp} XP Prof.` : '';
+    const careerXpLabel = xpEarned > 0 ? ` · +${xpEarned} XP Carreira` : '';
+    const attendanceSuffix = activeContract
+      ? attendanceJustMarked
+        ? ' · ✅ Ponto diário batido (3/3)!'
+        : ` · Ponto: ${Math.min(DAILY_MINIGAMES_FOR_ATTENDANCE, dailyMinigameCount)}/${DAILY_MINIGAMES_FOR_ATTENDANCE} hoje`
+      : '';
 
-    if (gigId === 'neighborhood_clean') {
-      pet.hygiene = Math.max(0, (pet.hygiene ?? 100) - 10);
-      pet.mentalEnergy = Math.max(0, pet.mentalEnergy - 8);
-      incrementPersonalityCounter(pet, 'cleaningAndRepairs', 1);
-      const cleanMechXp = hasHappinessBoost(pet, 'radar_pragas_bagunca')
-        ? Math.round(12 * 1.4)
-        : 12;
-      awardSkillXp('mecanica', cleanMechXp);
+    if (gigId === 'musica_gig') {
+      pet.hygiene = Math.max(0, (pet.hygiene ?? 100) - 3);
+      pet.mentalEnergy = Math.max(0, pet.mentalEnergy - 4);
+      applyTraitGain(pet, 'artistico', 2);
+      awardSkillXp('musica', 10);
       addFloatingNotice(
         pet.x,
         pet.y - 36,
-        `🧹 ${coinLabel}${careerXpLabel} · +${cleanMechXp} XP Mecânica · -10% Higiene`,
-        '#059669'
+        `🎸 ${coinLabel}${careerXpLabel} · +10 XP Música${attendanceSuffix}`,
+        '#9333EA'
       );
       pushPetMemory(
         pet,
-        `Limpei a vizinhança (${scoreCount} sujeiras) e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
+        `Atuei na Loja de Instrumentos (${scoreCount} acertos musicais) e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
       );
-      if (!promo.promoted) {
+      recordPetMemoryFact({
+        category: 'extra_shift',
+        text: `Minigame na Loja de Instrumentos (${scoreCount} acertos) rendeu +${awardedCoins} moedas.`,
+        tags: ['minigame', 'musica'],
+      });
+      if (!promotedInTrack) {
         pet.bubbleText =
           awardedCoins > 0
-            ? `Calçada brilhando! Limpei ${scoreCount} itens e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
-            : `Calçada brilhando! Limpei ${scoreCount} itens e ganhei +${streakBoostedXp} XP (teto 180🪙/h atingido).`;
+            ? `Show afinado! Fiz ${scoreCount} acertos musicais e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+            : `Show afinado! Fiz ${scoreCount} acertos musicais e ganhei +${xpEarned} XP (teto 180🪙/h atingido).`;
         pet.bubbleKind = 'speech';
         pet.bubbleTimer = 5.4;
         lastSpokenBubbleRef.current = pet.bubbleText;
       }
-    } else if (gigId === 'digital_freelance') {
+    } else if (gigId === 'prefeitura_gig') {
       pet.hygiene = Math.max(0, (pet.hygiene ?? 100) - 3);
-      pet.mentalEnergy = Math.max(0, pet.mentalEnergy - 6);
+      pet.mentalEnergy = Math.max(0, pet.mentalEnergy - 7);
+      applyTraitGain(pet, 'carinhoso', 2);
+      incrementPersonalityCounter(pet, 'newsAndResearch', 1);
+      addFloatingNotice(
+        pet.x,
+        pet.y - 36,
+        `🏛️ ${coinLabel}${careerXpLabel} · -7% Diversão${attendanceSuffix}`,
+        '#0284C7'
+      );
+      pushPetMemory(
+        pet,
+        `Despachei ${scoreCount} processos na Prefeitura Municipal e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+      );
+      recordPetMemoryFact({
+        category: 'extra_shift',
+        text: `Minigame na Prefeitura (${scoreCount} processos) rendeu +${awardedCoins} moedas.`,
+        tags: ['minigame', 'prefeitura'],
+      });
+      if (!promotedInTrack) {
+        pet.bubbleText =
+          awardedCoins > 0
+            ? `Protocolos em dia! Resolvi ${scoreCount} demandas e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+            : `Protocolos em dia! Resolvi ${scoreCount} demandas e ganhei +${xpEarned} XP (teto 180🪙/h atingido).`;
+        pet.bubbleKind = 'speech';
+        pet.bubbleTimer = 5.4;
+        lastSpokenBubbleRef.current = pet.bubbleText;
+      }
+    } else if (gigId === 'lab_ciencia_gig') {
+      pet.hygiene = Math.max(0, (pet.hygiene ?? 100) - 6);
+      pet.mentalEnergy = Math.max(0, pet.mentalEnergy - 8);
+      applyTraitGain(pet, 'curioso', 2);
+      awardSkillXp('criatividade', 10);
+      incrementPersonalityCounter(pet, 'newsAndResearch', 1);
+      addFloatingNotice(
+        pet.x,
+        pet.y - 36,
+        `🔬 ${coinLabel}${careerXpLabel} · +10 XP Lógica${attendanceSuffix}`,
+        '#0D9488'
+      );
+      pushPetMemory(
+        pet,
+        `Conclui ${scoreCount} análises no Laboratório de Ciência e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+      );
+      recordPetMemoryFact({
+        category: 'extra_shift',
+        text: `Minigame Científico (${scoreCount} amostras) rendeu +${awardedCoins} moedas.`,
+        tags: ['minigame', 'ciencia'],
+      });
+      if (!promotedInTrack) {
+        pet.bubbleText =
+          awardedCoins > 0
+            ? `Experimento bem-sucedido! Analisei ${scoreCount} amostras e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+            : `Experimento bem-sucedido! Analisei ${scoreCount} amostras e ganhei +${xpEarned} XP (teto 180🪙/h atingido).`;
+        pet.bubbleKind = 'speech';
+        pet.bubbleTimer = 5.4;
+        lastSpokenBubbleRef.current = pet.bubbleText;
+      }
+    } else if (gigId === 'lab_tech_gig') {
+      pet.hygiene = Math.max(0, (pet.hygiene ?? 100) - 3);
+      pet.mentalEnergy = Math.max(0, pet.mentalEnergy - 7);
       applyTraitGain(pet, 'nerd', 3);
       incrementPersonalityCounter(pet, 'newsAndResearch', 1);
       awardSkillXp('criatividade', 12);
       addFloatingNotice(
         pet.x,
         pet.y - 36,
-        `💻 ${coinLabel}${careerXpLabel} · +12 XP Lógica · -6% Diversão`,
+        `💻 ${coinLabel}${careerXpLabel} · +12 XP Lógica${attendanceSuffix}`,
         '#4F46E5'
       );
-      setCareerProgress((prev) => {
-        const next: CareerProgressState = {
-          ...prev,
-          techProjectCount: prev.techProjectCount + 1,
-        };
-        careerProgressRef.current = next;
-        return next;
-      });
       pushPetMemory(
         pet,
-        `Completei ${scoreCount} tarefas de Freelance Digital e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
+        `Resolvi ${scoreCount} tickets e incidentes na Área Tech e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
       );
       recordPetMemoryFact({
         category: 'extra_shift',
-        text: `Bico de Freelance Digital (${scoreCount} entregas tech) rendeu +${awardedCoins} moedas.`,
-        tags: ['bico', 'tech'],
+        text: `Minigame na Área Tech (${scoreCount} deploys/hotfixes) rendeu +${awardedCoins} moedas.`,
+        tags: ['minigame', 'tech'],
       });
-      if (!promo.promoted) {
+      if (!promotedInTrack) {
         pet.bubbleText =
           awardedCoins > 0
-            ? `Código entregue! Fiz ${scoreCount} correções e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
-            : `Código entregue! Fiz ${scoreCount} correções e ganhei +${streakBoostedXp} XP (teto 180🪙/h atingido).`;
+            ? `Deploy no ar! Resolvi ${scoreCount} sistemas e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+            : `Deploy no ar! Resolvi ${scoreCount} sistemas e ganhei +${xpEarned} XP (teto 180🪙/h atingido).`;
         pet.bubbleKind = 'speech';
         pet.bubbleTimer = 5.4;
         lastSpokenBubbleRef.current = pet.bubbleText;
       }
     } else {
       pet.hygiene = Math.max(0, (pet.hygiene ?? 100) - 5);
-      pet.mentalEnergy = Math.max(0, pet.mentalEnergy - 6);
+      pet.mentalEnergy = Math.max(0, pet.mentalEnergy - 5);
+      awardSkillXp('culinaria', 10);
       addFloatingNotice(
         pet.x,
         pet.y - 36,
-        `📦 ${coinLabel}${careerXpLabel} · -5% Higiene · -6% Diversão`,
-        '#D97706'
+        `🛒 ${coinLabel}${careerXpLabel} · +10 XP Culinária${attendanceSuffix}`,
+        '#059669'
       );
       pushPetMemory(
         pet,
-        `Fiz o Bico Separador Express (${scoreCount} encomendas) e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
+        `Atendi no Mercadinho do Bairro (${scoreCount} entregas) e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
       );
-      if (!promo.promoted) {
+      recordPetMemoryFact({
+        category: 'extra_shift',
+        text: `Minigame no Mercadinho (${scoreCount} atendimentos) rendeu +${awardedCoins} moedas.`,
+        tags: ['minigame', 'mercado'],
+      });
+      if (!promotedInTrack) {
         pet.bubbleText =
           awardedCoins > 0
-            ? `Bico concluído! Organizei ${scoreCount} encomendas e ganhei +${awardedCoins} moedas e +${streakBoostedXp} XP!`
-            : `Bico concluído! Organizei ${scoreCount} encomendas e ganhei +${streakBoostedXp} XP (teto 180🪙/h atingido).`;
+            ? `Caixa zerado! Fiz ${scoreCount} atendimentos no Mercadinho e ganhei +${awardedCoins} moedas e +${xpEarned} XP!`
+            : `Caixa zerado! Fiz ${scoreCount} atendimentos no Mercadinho e ganhei +${xpEarned} XP (teto 180🪙/h atingido).`;
         pet.bubbleKind = 'speech';
         pet.bubbleTimer = 5.4;
         lastSpokenBubbleRef.current = pet.bubbleText;
@@ -13143,7 +13279,7 @@ export default function App() {
       hygiene: pet.hygiene,
       mentalEnergy: pet.mentalEnergy,
       careerXp: pet.careerXp ?? 0,
-      careerLevel: promo.level,
+      careerLevel: effectiveCareerLevel,
       traits: { ...pet.traits },
       skills: sanitizePetSkills(pet.skills),
       mood: describePetMood(pet),
@@ -20481,7 +20617,16 @@ export default function App() {
         gigId={activeQuickGigId}
         petName={hudStats.name}
         appearance={petRef.current.appearance}
-        careerLevel={hudStats.careerLevel as 1 | 2 | 3 | 4 | 5}
+        careerLevel={
+          activeQuickGigId !== 'ice_cream_shop' && careerProgress.activeEmployment
+            ? careerProgress.tracks[careerProgress.activeEmployment.trackId].level
+            : (hudStats.careerLevel as 1 | 2 | 3 | 4 | 5)
+        }
+        streakDays={
+          activeQuickGigId !== 'ice_cream_shop' && careerProgress.activeEmployment
+            ? getCareerAttendanceStreak(careerProgress.activeEmployment)
+            : 0
+        }
         hourlyRemainingCoins={
           activeQuickGigId === 'ice_cream_shop' ? undefined : quickGigHourlyCap.remainingCoins
         }

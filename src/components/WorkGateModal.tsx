@@ -26,13 +26,19 @@ import type {
 } from '../types/game';
 import {
   CAREER_TRACK_DEFINITIONS,
+  DAILY_MINIGAMES_FOR_ATTENDANCE,
   evaluateCareerTrack,
   getCareerAttendanceStreak,
   getCareerStreakBonusPct,
+  getDailyCareerMinigameCount,
   getEstablishmentForTrack,
+  getQuickGigIdForTrack,
   getScaledCareerShiftReward,
   getScaledCareerShiftXp,
+  getScaledMinigameCoins,
+  getScaledMinigameXp,
   getShiftDurationXpBonusPct,
+  getTrackPayMultiplier,
   getTrackXpProgressSummary,
   isEstablishmentOpenForApplications,
   previewVoluntaryResignation,
@@ -330,13 +336,14 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
   const shiftStreakDays: number =
     activeContract && (!selectedTrackDef || isEmployedInSelectedTrack) ? activeStreakDays : 0;
 
-  const orderedQuickGigs = contextMeta
-    ? QUICK_GIG_ITEMS.filter((q) => q.id === contextMeta.recommendedQuickGigId)
+  const orderedQuickGigs = selectedTrackId
+    ? QUICK_GIG_ITEMS.filter((q) => q.careerTrack === selectedTrackId)
     : QUICK_GIG_ITEMS;
 
   const contractedQuickGigId: QuickGigId | null = activeContract
-    ? WORK_CONTEXT_META[activeContract.establishmentId].recommendedQuickGigId
+    ? getQuickGigIdForTrack(activeContract.trackId)
     : null;
+  const dailyMinigameCount = getDailyCareerMinigameCount(activeContract, nowMs);
 
   const selectedVenueId: CityWorkplaceVenueId | null =
     workContext === 'mercado'
@@ -998,7 +1005,7 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6C6054]">
                 <span>
-                  1 carga a cada 5 min reais · <strong>-10% Energia</strong> · Exclusivo do emprego contratado.
+                  1 carga a cada 5 min · <strong>-10% Energia</strong> · 3 minigames no dia = ponto diário ({Math.min(DAILY_MINIGAMES_FOR_ATTENDANCE, dailyMinigameCount)}/{DAILY_MINIGAMES_FOR_ATTENDANCE} hoje).
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded-md border font-semibold tabular-nums ${
@@ -1023,7 +1030,7 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                 <div className="rounded-xl bg-white/90 border border-amber-300 px-3 py-2 text-[11px] font-semibold text-amber-950">
                   {!activeContract
                     ? '📝 Candidate-se à vaga deste local acima para liberar os bicos rápidos.'
-                    : `🔒 Bicos rápidos liberados apenas no emprego contratado (${activeContractDef?.venueTitle}).`}
+                    : `🔒 Bicos rápidos liberados apenas no emprego contratado (${activeContractDef?.venueTitle} · ${activeContractDef?.trackLabel}).`}
                 </div>
               )}
 
@@ -1036,7 +1043,7 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
               {capReached && (
                 <p className="text-[11px] text-amber-900 bg-white/75 border border-amber-200 rounded-xl px-3 py-1.5">
                   Você já ganhou {quickGigHourlyCap.capCoins} moedas em Bicos nesta hora. Ainda
-                  pode jogar partidas rápidas para ganhar XP e traços até o limite resetar!
+                  pode jogar partidas rápidas para ganhar XP, avançar na carreira e bater ponto até o limite resetar!
                 </p>
               )}
 
@@ -1052,7 +1059,25 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                     noCharges ||
                     quickGigLowEnergy ||
                     lockedByPc;
-                  const isLocalGig = contextMeta?.recommendedQuickGigId === item.id;
+                  const isLocalGig = selectedTrackId === item.careerTrack;
+                  const itemLevel: 1 | 2 | 3 | 4 | 5 = careerProgress
+                    ? careerProgress.tracks[item.careerTrack].level
+                    : shiftPayLevel;
+                  const itemStreak =
+                    activeContract?.trackId === item.careerTrack ? activeStreakDays : 0;
+                  const itemStreakPct = getCareerStreakBonusPct(itemStreak);
+                  const scaledMinCoins = getScaledMinigameCoins(
+                    item.baseMinCoins,
+                    itemLevel,
+                    itemStreak
+                  );
+                  const scaledMaxCoins = getScaledMinigameCoins(
+                    item.baseMaxCoins,
+                    itemLevel,
+                    itemStreak
+                  );
+                  const scaledXp = getScaledMinigameXp(item.baseXp, itemLevel, itemStreak);
+                  const payPct = Math.round(getTrackPayMultiplier(itemLevel) * 100);
 
                   return (
                     <div
@@ -1078,6 +1103,14 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                               Bico do Local
                             </span>
                           )}
+                          <span className="px-1.5 py-0.5 rounded-md bg-sky-100 text-sky-900 text-[10px] font-bold tabular-nums">
+                            Nv.{itemLevel} ({payPct}%)
+                          </span>
+                          {itemStreak > 0 && itemStreakPct > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-orange-100 text-orange-900 text-[10px] font-bold tabular-nums">
+                              🔥 +{itemStreakPct}%
+                            </span>
+                          )}
                           {lockedByPc && (
                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-stone-200 text-stone-800 text-[10px] font-bold">
                               <Lock className="w-2.5 h-2.5" />
@@ -1090,10 +1123,14 @@ export const WorkGateModal: React.FC<WorkGateModalProps> = ({
                         </p>
                         <p className="text-[11px] tabular-nums">
                           <span className="font-bold text-amber-800">
-                            {capReached ? '+0🪙 (teto/h)' : item.coinsLabel}
+                            {capReached
+                              ? '+0🪙 (teto/h)'
+                              : `+${scaledMinCoins}–${scaledMaxCoins}🪙`}
                           </span>
                           {' · '}
-                          <span className="font-semibold text-emerald-700">{item.bonusLabel}</span>
+                          <span className="font-bold text-emerald-700">+{scaledXp}+ XP Carreira</span>
+                          {' · '}
+                          <span className="font-medium text-[#6C6054]">{item.bonusLabel}</span>
                         </p>
                       </div>
 

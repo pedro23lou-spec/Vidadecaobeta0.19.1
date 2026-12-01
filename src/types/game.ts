@@ -724,7 +724,12 @@ export interface WorkGig {
   requiredLevel?: 1 | 2 | 3 | 4 | 5;
 }
 
-export type QuickGigId = 'express_sort' | 'neighborhood_clean' | 'digital_freelance';
+export type QuickGigId =
+  | 'mercado_gig'
+  | 'musica_gig'
+  | 'prefeitura_gig'
+  | 'lab_ciencia_gig'
+  | 'lab_tech_gig';
 export type AnyQuickGigId = QuickGigId | 'ice_cream_shop';
 
 export type InstrumentFamily = 'guitar' | 'keyboard' | 'drums';
@@ -1300,12 +1305,16 @@ export interface ActiveCareerContract {
   /** Local YYYY-MM-DD when the pet was hired (exempt from absence check) */
   hiredDayKey: string;
   hiredAt: number;
-  /** Local YYYY-MM-DD keys where at least one shift was completed/attended */
+  /** Local YYYY-MM-DD keys where at least one shift or 3 minigames were completed/attended */
   attendedDayKeys: string[];
   /** Local YYYY-MM-DD keys counted as absences within the rolling 7-day window */
   absenceDayKeys: string[];
   /** Last completed local YYYY-MM-DD key evaluated for absence checking */
   lastAbsenceCheckDayKey: string;
+  /** Local YYYY-MM-DD key for tracking daily quick minigames toward attendance (3/day) */
+  dailyMinigameDayKey?: string;
+  /** Count of career minigames completed on dailyMinigameDayKey */
+  dailyMinigameCount?: number;
 }
 
 export interface DailyVacanciesState {

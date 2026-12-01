@@ -4,8 +4,10 @@ import type { ActiveCareerContract, CareerTrackState } from '../types/game';
 import {
   CAREER_STREAK_BONUS_PER_DAY_PCT,
   CAREER_TRACK_DEFINITIONS,
+  DAILY_MINIGAMES_FOR_ATTENDANCE,
   getCareerAttendanceStreak,
   getCareerStreakBonusPct,
+  getDailyCareerMinigameCount,
   getSevenDayCalendarSummary,
   getTrackXpProgressSummary,
   MAX_CAREER_STREAK_BONUS_PCT,
@@ -68,6 +70,7 @@ export const CareerAttendanceMiniCalendar: React.FC<CareerAttendanceMiniCalendar
   const calendar = getSevenDayCalendarSummary(contract, isCurrentlyWorkingOnTrack, nowMs);
   const streakDays = getCareerAttendanceStreak(contract, nowMs);
   const streakBonusPct = getCareerStreakBonusPct(streakDays);
+  const dailyMinigameCount = getDailyCareerMinigameCount(contract, nowMs);
   const def = CAREER_TRACK_DEFINITIONS[contract.trackId];
   const progress = getTrackXpProgressSummary(contract.trackId, trackState);
 
@@ -124,6 +127,9 @@ export const CareerAttendanceMiniCalendar: React.FC<CareerAttendanceMiniCalendar
             Ofensiva: {streakDays} {streakDays === 1 ? 'dia' : 'dias'}
             {streakBonusPct > 0 ? ` (+${streakBonusPct}%)` : ''}
           </span>
+          <span className="px-2 py-0.5 rounded-md bg-white border border-[#DFD5C5] text-[#5C5044] text-[10.5px] font-bold tabular-nums">
+            Minigames: {Math.min(DAILY_MINIGAMES_FOR_ATTENDANCE, dailyMinigameCount)}/{DAILY_MINIGAMES_FOR_ATTENDANCE} hoje
+          </span>
           <span
             className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold tabular-nums ${
               calendar.activeAbsencesCount >= 2
@@ -164,10 +170,10 @@ export const CareerAttendanceMiniCalendar: React.FC<CareerAttendanceMiniCalendar
       <div className="space-y-1">
         <p className="text-[10.5px] text-[#6C6054] leading-snug">
           {calendar.isHiredToday
-            ? '🎉 Hoje é seu dia de Contratação: ponto isento e zero faltas hoje!'
+            ? `🎉 Hoje é seu dia de Contratação: ponto isento e zero faltas hoje! (${Math.min(DAILY_MINIGAMES_FOR_ATTENDANCE, dailyMinigameCount)}/${DAILY_MINIGAMES_FOR_ATTENDANCE} minigames hoje)`
             : calendar.todayAttended
-              ? '✅ Ponto registrado hoje! Você está protegido contra falta no ciclo atual (00:00–23:59).'
-              : '⏳ Complete um turno até 23:59 para registrar presença hoje. Ao somar 3 faltas em 7 dias corridos, ocorre demissão.'}
+              ? '✅ Ponto registrado hoje (turno ou 3 minigames)! Você está protegido contra falta no ciclo atual (00:00–23:59).'
+              : `⏳ Complete 1 turno longo OU 3 minigames hoje até 23:59 (${Math.min(DAILY_MINIGAMES_FOR_ATTENDANCE, dailyMinigameCount)}/${DAILY_MINIGAMES_FOR_ATTENDANCE} hoje) para registrar presença. Ao somar 3 faltas em 7 dias corridos, ocorre demissão.`}
         </p>
         <p className="text-[10.5px] font-semibold text-orange-900 leading-snug">
           {streakDays > 0
